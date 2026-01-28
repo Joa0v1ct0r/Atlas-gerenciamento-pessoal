@@ -419,7 +419,7 @@ const App = () => {
                 <div className="bg-blue-600 p-1.5 rounded-xl shadow-lg shadow-blue-500/20">
                   <Logo size={24} />
                 </div>
-                <span className="text-lg font-black tracking-tighter text-slate-900 dark:text-white">ATLAS FINANÇAS</span>
+                <span className="text-lg font-black tracking-tighter text-slate-900 dark:text-white">ATLAS DRE</span>
               </div>
             )}
             {!monitoringUser && (
