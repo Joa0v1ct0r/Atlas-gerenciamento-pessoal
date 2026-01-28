@@ -1,4 +1,4 @@
-// DEPLOYMENT CHECK: 2026-01-28 00:05
+// DEPLOYMENT CHECK: 2026-01-28 00:55
 import { ArrowUpRight, ArrowDownRight, DollarSign, BarChart3, TrendingUp, TrendingDown, ShieldAlert, ShieldCheck, LogOut, CheckCircle2, Loader2 } from 'lucide-react';
 import { cn } from './lib/utils';
 import { getSummaryFromTransactions, Transaction } from './lib/calculations';
