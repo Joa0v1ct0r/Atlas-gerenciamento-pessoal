@@ -99,53 +99,6 @@ const App = () => {
     }
   }, [effectiveUser?.id, selectedPeriod.month, selectedPeriod.year, activeTab]);
 
-  // --- REAL-TIME SUBSCRIPTIONS ---
-  useEffect(() => {
-    if (!effectiveUser?.id) return;
-
-    const userChannel = supabase
-      .channel(`user-updates-${effectiveUser.id}`)
-      .on(
-        'postgres_changes',
-        {
-          event: 'UPDATE',
-          schema: 'public',
-          table: 'users',
-          filter: `id=eq.${effectiveUser.id}`
-        },
-        (payload) => {
-          console.log('Real-time user update:', payload.new);
-          if (monitoringUser && payload.new.id === monitoringUser.id) {
-            setMonitoringUser(payload.new);
-          } else if (user && payload.new.id === user.id) {
-            setUser(payload.new);
-          }
-        }
-      )
-      .subscribe();
-
-    const closureChannel = supabase
-      .channel(`closure-updates-${effectiveUser.id}`)
-      .on(
-        'postgres_changes',
-        {
-          event: '*',
-          schema: 'public',
-          table: 'closed_months',
-          filter: `user_id=eq.${effectiveUser.id}`
-        },
-        () => {
-          console.log('Real-time month closure change');
-          checkMonthClosure();
-        }
-      )
-      .subscribe();
-
-    return () => {
-      supabase.removeChannel(userChannel);
-      supabase.removeChannel(closureChannel);
-    };
-  }, [effectiveUser?.id, user?.id, monitoringUser?.id, selectedPeriod.month, selectedPeriod.year]);
 
   const checkMonthClosure = async () => {
     if (!effectiveUser?.id) return;
