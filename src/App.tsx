@@ -269,16 +269,24 @@ const App = () => {
   };
 
   const handleLogout = async () => {
-    // Immediate local cleanup for better UX
-    setSession(null);
-    setUser(null);
-    setMonitoringUser(null);
+    try {
+      // 1. Sign out from Supabase (this clears cookies/local session)
+      await supabase.auth.signOut();
 
-    // Background Supabase signout
-    await supabase.auth.signOut();
+      // 2. Clear local states immediately
+      setSession(null);
+      setUser(null);
+      setMonitoringUser(null);
 
-    // Force a clean reload to clear all caches
-    window.location.href = '/';
+      // 3. Clear everything from local storage to be safe
+      localStorage.clear();
+
+      // 4. Hard redirect to the home page (login)
+      window.location.replace(window.location.origin);
+    } catch (err) {
+      console.error("Logout error:", err);
+      window.location.reload();
+    }
   };
 
   const handleMonitorUser = (targetUser: any) => {
