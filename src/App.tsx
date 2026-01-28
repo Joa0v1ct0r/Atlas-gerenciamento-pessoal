@@ -504,7 +504,7 @@ const App = () => {
 
             {activeTab === 'dre' && (
               <div className="animate-fade-in">
-                <DRE data={dreData} t={t} />
+                <DRE data={dreData} t={t} userName={effectiveUser?.full_name} />
               </div>
             )}
 

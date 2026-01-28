@@ -16,6 +16,7 @@ interface DREItem {
 interface DREProps {
     data: DREItem[];
     t: any;
+    userName?: string;
 }
 
 const DRERow: React.FC<{ item: DREItem; depth?: number }> = ({ item, depth = 0 }) => {
@@ -117,14 +118,14 @@ const DRERow: React.FC<{ item: DREItem; depth?: number }> = ({ item, depth = 0 }
     );
 };
 
-const DRE: React.FC<DREProps> = ({ data }) => {
+const DRE: React.FC<DREProps> = ({ data, userName }) => {
     const exportToExcel = () => {
         const flattenData = (items: DREItem[], depth = 0): any[] => {
             let result: any[] = [];
             items.forEach(item => {
                 result.push({
-                    Descricao: "  ".repeat(depth) + item.label,
-                    Valor: item.value
+                    "Descrição": "  ".repeat(depth) + item.label,
+                    "Valor": item.value
                 });
                 if (item.children) {
                     result = [...result, ...flattenData(item.children, depth + 1)];
@@ -133,10 +134,27 @@ const DRE: React.FC<DREProps> = ({ data }) => {
             return result;
         };
 
-        const ws = XLSX.utils.json_to_sheet(flattenData(data));
+        const exportDate = new Date().toLocaleString('pt-BR');
+        const headerInfo = [
+            ["ATLAS DRE - RELATÓRIO ANALÍTICO"],
+            ["Exportado em:", exportDate],
+            ["Usuário:", userName || "Usuário do Sistema"],
+            [], // Empty row for spacing
+            ["DESCRIÇÃO", "VALOR (BRL)"] // Table Header
+        ];
+
+        // Create worksheet from Header Info
+        const ws = XLSX.utils.aoa_to_sheet(headerInfo);
+
+        // Add actual data starting after the header
+        XLSX.utils.sheet_add_json(ws, flattenData(data), {
+            skipHeader: true,
+            origin: "A6"
+        });
+
         const wb = XLSX.utils.book_new();
         XLSX.utils.book_append_sheet(wb, ws, "DRE Atlas");
-        XLSX.writeFile(wb, "DRE_Atlas_Financas.xlsx");
+        XLSX.writeFile(wb, `DRE_Atlas_${new Date().toISOString().split('T')[0]}.xlsx`);
     };
 
     return (
