@@ -4,7 +4,7 @@
     "description": "Titã das Finanças - Dashboard Financeiro",
     "start_url": "/",
     "display": "standalone",
-    "background_color": "#020617",
+    "background_color": "#2563EB",
     "theme_color": "#2563EB",
     "icons": [
         {
