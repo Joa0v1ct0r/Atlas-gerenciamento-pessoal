@@ -91,7 +91,7 @@ const AuthManager: React.FC<AuthManagerProps> = ({ t, theme, toggleTheme }) => {
             <div className="max-w-md w-full relative z-10">
                 <div className="bg-white dark:bg-black/90 backdrop-blur-3xl rounded-[2rem] md:rounded-[3rem] border border-slate-200/50 dark:border-white/10 p-5 md:p-10 shadow-2xl overflow-hidden shadow-black/20 dark:shadow-black/80">
                     <div className="text-center mb-3 md:mb-10">
-                        <div className="w-12 h-12 md:w-24 md:h-24 mx-auto flex items-center justify-center mb-2 md:mb-6 relative group overflow-hidden">
+                        <div className="w-12 h-12 md:w-24 md:h-24 mx-auto flex items-center justify-center mb-2 md:mb-6 relative group">
                             <Logo size={48} className="md:hidden transition-transform duration-700 group-hover:scale-110" />
                             <Logo size={96} className="hidden md:block transition-transform duration-700 group-hover:scale-110" />
                         </div>

@@ -29,7 +29,7 @@ const Logo: React.FC<LogoProps> = ({ className, size = 48 }) => {
             className={className}
         >
             <defs>
-                <linearGradient id="globeGradient" x1="0" y1="0" x2="100" y2="100" gradientUnits="userSpaceOnUse">
+                <linearGradient id="logoGlobeGradient" x1="0" y1="0" x2="100" y2="100" gradientUnits="userSpaceOnUse">
                     <stop offset="0%" stopColor="#2563EB" />
                     <stop offset="100%" stopColor="#1E40AF" />
                 </linearGradient>
@@ -37,10 +37,10 @@ const Logo: React.FC<LogoProps> = ({ className, size = 48 }) => {
 
             <motion.circle
                 cx="50" cy="50" r="48"
-                className="fill-slate-900 dark:fill-[url(#globeGradient)]"
                 initial={{ scale: 0 }}
                 animate={{ scale: 1 }}
                 transition={{ duration: 1, ease: [0.34, 1.56, 0.64, 1] }}
+                className="fill-[#0f172a] dark:fill-[url(#logoGlobeGradient)]"
             />
 
             <motion.circle
