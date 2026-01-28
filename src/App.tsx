@@ -269,7 +269,16 @@ const App = () => {
   };
 
   const handleLogout = async () => {
+    // Immediate local cleanup for better UX
+    setSession(null);
+    setUser(null);
+    setMonitoringUser(null);
+
+    // Background Supabase signout
     await supabase.auth.signOut();
+
+    // Force a clean reload to clear all caches
+    window.location.href = '/';
   };
 
   const handleMonitorUser = (targetUser: any) => {
