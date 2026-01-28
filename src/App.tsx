@@ -412,10 +412,10 @@ const App = () => {
             </div>
           )}
 
-          <div className={`w-full h-full overflow-y-auto no-scrollbar ${monitoringUser ? "p-3 pt-4 pb-20 md:p-8 md:pt-20 md:pb-8" : "p-5 pt-8 md:p-8 pb-20 md:pb-8"}`}>
+          <div className={`w-full h-full overflow-y-auto no-scrollbar ${monitoringUser ? "p-3 pt-4 pb-20 md:p-8 md:pt-20 md:pb-8" : "p-5 pt-3 md:p-8 pb-20 md:pb-8"}`}>
             {/* Mobile Branding Header */}
             {!monitoringUser && (
-              <div className="flex md:hidden items-center gap-3 mb-8 pt-2 animate-in fade-in slide-in-from-top-2 duration-500">
+              <div className="flex md:hidden items-center gap-3 mb-6 animate-in fade-in slide-in-from-top-2 duration-500">
                 <div className="bg-blue-600 p-1.5 rounded-xl shadow-lg shadow-blue-500/20">
                   <Logo size={24} />
                 </div>
