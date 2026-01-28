@@ -68,6 +68,7 @@ export const getSummaryFromTransactions = (transactions: Transaction[]) => {
         taxesIcmsIss,
         taxesPisCofins,
         costMaterial,
+        costLabor,
         costDepreciationStore,
         expFacilities,
         expPersonnel,

@@ -9,6 +9,7 @@ import AuthManager from './components/AuthManager';
 import Preloader from './components/Preloader';
 import Header from './components/Header';
 import DashboardCharts from './components/DashboardCharts';
+import DetailedDashboard from './components/DetailedDashboard';
 import Transactions from './components/Transactions';
 import Settings from './components/Settings';
 import MobileMenu from './components/MobileMenu';
@@ -23,6 +24,7 @@ import Logo from './components/Logo';
 const translations = {
   pt: {
     dashboard: "Visão Geral",
+    detailed_dashboard: "Dashboard Detalhado",
     dre: "DRE Analítica",
     transactions: "Lançamentos",
     settings: "Configurações",
@@ -35,6 +37,7 @@ const translations = {
   },
   en: {
     dashboard: "Overview",
+    detailed_dashboard: "Detailed Dashboard",
     dre: "Overview",
     transactions: "Transactions",
     settings: "Settings",
@@ -223,22 +226,31 @@ const App = () => {
 
   const handleLogout = async () => {
     try {
-      // 1. Sign out from Supabase (this clears cookies/local session)
-      await supabase.auth.signOut();
-
-      // 2. Clear local states immediately
+      // 1. Clear local states immediately for UI responsiveness
       setSession(null);
       setUser(null);
       setMonitoringUser(null);
 
-      // 3. Clear everything from local storage to be safe
+      // 2. Clear all storage to prevent auto-login on refresh
       localStorage.clear();
+      sessionStorage.clear();
+
+      // 3. Attempt sign out from Supabase (this clears cookies/server session)
+      // We use { scope: 'local' } if we wanted to be local-only, but standard signOut is better.
+      // We wrap it to ensure it doesn't block the redirect if it hangs.
+      await Promise.race([
+        supabase.auth.signOut(),
+        new Promise((resolve) => setTimeout(resolve, 1000)) // Timeout if it takes too long
+      ]);
 
       // 4. Hard redirect to the home page (login)
-      window.location.replace(window.location.origin);
+      window.location.href = window.location.origin;
     } catch (err) {
       console.error("Logout error:", err);
-      window.location.reload();
+      // Fallback: clear and redirect anyway
+      localStorage.clear();
+      sessionStorage.clear();
+      window.location.href = window.location.origin;
     }
   };
 
@@ -500,7 +512,7 @@ const App = () => {
                 className="bg-red-500/90 hover:bg-red-600 text-white px-3 py-1.5 md:p-3 rounded-xl font-bold text-[9px] md:text-xs flex items-center gap-1 md:gap-2 transition-all active:scale-95 shadow-lg shadow-red-500/20"
               >
                 <LogOut size={12} className="md:w-4 md:h-4" />
-                <span className="md:inline">Sair</span>
+                <span className="md:inline">Parar Live</span>
               </button>
             </div>
           )}
@@ -627,6 +639,30 @@ const App = () => {
                   </div>
                 ) : (
                   <DRE data={dreData} t={t} userName={effectiveUser?.full_name} />
+                )}
+              </div>
+            )}
+
+            {activeTab === 'detailed_dashboard' && (
+              <div className="animate-fade-in">
+                {effectiveUser?.is_dashboard_blocked && !monitoringUser && !isMonthClosed ? (
+                  <div className="flex flex-col items-center justify-center p-8 md:p-20 text-center space-y-6 bg-blue-50/50 dark:bg-blue-900/10 rounded-[2.5rem] border-2 border-dashed border-blue-200 dark:border-blue-900/30">
+                    <div className="w-20 h-20 bg-blue-100 dark:bg-blue-900/30 text-blue-600 rounded-3xl flex items-center justify-center animate-pulse">
+                      <Loader2 size={40} className="animate-spin" />
+                    </div>
+                    <div className="max-w-md space-y-2">
+                      <h3 className="text-xl md:text-2xl font-black text-slate-900 dark:text-white uppercase tracking-tighter">Dashboard Detalhado em Análise</h3>
+                      <p className="text-slate-500 dark:text-slate-400 font-bold leading-relaxed">
+                        Estamos processando seus dados, iremos atualizar ao final do mês!
+                      </p>
+                    </div>
+                  </div>
+                ) : (
+                  <DetailedDashboard
+                    user={effectiveUser}
+                    selectedPeriod={selectedPeriod}
+                    currentTransactions={transactions}
+                  />
                 )}
               </div>
             )}

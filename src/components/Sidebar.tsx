@@ -6,7 +6,8 @@ import {
     Settings,
     User,
     LogOut,
-    ChevronRight
+    ChevronRight,
+    Activity
 } from 'lucide-react';
 import { cn } from '../lib/utils';
 import Logo from './Logo';
@@ -22,6 +23,7 @@ interface SidebarProps {
 const Sidebar: React.FC<SidebarProps> = ({ activeTab, setActiveTab, user, onLogout, t }) => {
     const menuItems = [
         { id: 'dashboard', icon: LayoutGrid, label: t.dashboard || 'Dashboard' },
+        { id: 'detailed_dashboard', icon: Activity, label: t.detailed_dashboard || 'Dashboard Detalhado' },
         { id: 'dre', icon: BarChart3, label: t.dre || 'DRE' },
         { id: 'transactions', icon: Receipt, label: t.transactions || 'Lançamentos' },
         { id: 'settings', icon: Settings, label: t.settings || 'Configurações' },

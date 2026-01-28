@@ -260,7 +260,11 @@ const DashboardCharts: React.FC<DashboardChartsProps> = ({
                                         verticalAlign="top"
                                         align="right"
                                         iconType="circle"
-                                        wrapperStyle={{ fontSize: '10px', fontWeight: 'bold', paddingBottom: '20px' }}
+                                        wrapperStyle={{
+                                            fontSize: typeof window !== 'undefined' && window.innerWidth < 640 ? '8px' : '10px',
+                                            fontWeight: 'bold',
+                                            paddingBottom: '20px'
+                                        }}
                                         formatter={(_, entry: any) => (
                                             <span className="text-slate-500 dark:text-slate-400">
                                                 {entry.dataKey === 'period1' ? `${months[period1.month]} ${period1.year}` : `${months[period2.month]} ${period2.year}`}
@@ -345,11 +349,11 @@ const DashboardCharts: React.FC<DashboardChartsProps> = ({
                                                         </ResponsiveContainer>
                                                     </div>
                                                     <div className="w-full px-2 pb-2">
-                                                        <div className="flex flex-wrap justify-center gap-2">
+                                                        <div className="flex flex-wrap justify-center gap-1.5">
                                                             {costsData.map((entry, index) => (
                                                                 <div key={index} className="flex items-center gap-1">
-                                                                    <div className="w-2 h-2 rounded-full" style={{ backgroundColor: entry.color }}></div>
-                                                                    <span className="text-[9px] font-bold text-slate-600 dark:text-slate-300">{entry.name}</span>
+                                                                    <div className="w-1.5 h-1.5 rounded-full" style={{ backgroundColor: entry.color }}></div>
+                                                                    <span className="text-[8px] font-bold text-slate-600 dark:text-slate-300">{entry.name}</span>
                                                                 </div>
                                                             ))}
                                                         </div>
