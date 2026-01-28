@@ -485,22 +485,22 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ onMonitor }) => {
                                         </div>
                                     ) : (
                                         filteredWhitelist.map((item) => (
-                                            <div key={item.email} className="px-8 py-5 flex items-center justify-between hover:bg-slate-50 dark:hover:bg-slate-800/30 transition-colors">
-                                                <div className="flex items-center gap-4">
-                                                    <div className="p-2 bg-emerald-50 dark:bg-emerald-900/20 text-emerald-600 rounded-xl">
-                                                        <CheckCircle size={18} />
+                                            <div key={item.email} className="px-4 md:px-8 py-3 md:py-5 flex items-center justify-between hover:bg-slate-50 dark:hover:bg-slate-800/30 transition-colors">
+                                                <div className="flex items-center gap-2 md:gap-4 min-w-0">
+                                                    <div className="p-1.5 md:p-2 bg-emerald-50 dark:bg-emerald-900/20 text-emerald-600 rounded-lg md:rounded-xl shrink-0">
+                                                        <CheckCircle size={16} className="md:w-[18px] md:h-[18px]" />
                                                     </div>
-                                                    <div>
-                                                        <p className="font-bold text-slate-800 dark:text-slate-200">{item.email}</p>
-                                                        <p className="text-[10px] text-slate-400 font-medium italic">Adicionado em {new Date(item.created_at).toLocaleDateString('pt-BR')}</p>
+                                                    <div className="min-w-0">
+                                                        <p className="font-bold text-[13px] md:text-base text-slate-800 dark:text-slate-200 truncate md:whitespace-normal break-all">{item.email}</p>
+                                                        <p className="text-[9px] md:text-[10px] text-slate-400 font-medium italic">Adicionado em {new Date(item.created_at).toLocaleDateString('pt-BR')}</p>
                                                     </div>
                                                 </div>
                                                 <button
                                                     onClick={() => handleDeleteWhitelist(item.email)}
                                                     disabled={actionLoading === 'delete-' + item.email}
-                                                    className="p-2 text-slate-300 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-xl transition-all"
+                                                    className="p-1.5 md:p-2 text-slate-300 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-lg md:rounded-xl transition-all shrink-0"
                                                 >
-                                                    {actionLoading === 'delete-' + item.email ? <RefreshCw className="animate-spin" size={18} /> : <Trash2 size={18} />}
+                                                    {actionLoading === 'delete-' + item.email ? <RefreshCw className="animate-spin" size={16} /> : <Trash2 size={16} className="md:w-[18px] md:h-[18px]" />}
                                                 </button>
                                             </div>
                                         ))
