@@ -87,7 +87,7 @@ const CustomSelect = ({ value, options, onChange }: { value: any, options: { lab
             </button>
 
             {isOpen && (
-                <div className="absolute top-full right-0 mt-2 w-40 max-h-60 overflow-y-auto bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl shadow-xl z-40 animate-in fade-in zoom-in-95 duration-100">
+                <div className="absolute top-full left-0 md:right-0 md:left-auto mt-2 w-40 max-h-60 overflow-y-auto bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl shadow-xl z-40 animate-in fade-in zoom-in-95 duration-100">
                     <div className="p-1">
                         {options.map((option) => (
                             <button
