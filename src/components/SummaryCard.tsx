@@ -15,6 +15,13 @@ interface SummaryCardProps {
 
 const SummaryCard: React.FC<SummaryCardProps> = ({ label, value, rawValue, margin, data, color, accent, icon: Icon }) => {
     const isNegative = rawValue !== undefined && rawValue < 0;
+    const getDynamicFontSize = () => {
+        if (rawValue === undefined) return "text-[13px]";
+        const digits = Math.floor(Math.abs(rawValue)).toString().length;
+        if (digits > 8) return "text-[10px]";
+        if (digits > 5) return "text-[11.5px]";
+        return "text-[13px]";
+    };
 
     return (
         <div className="glass-card transition-all duration-300 hover:-translate-y-1 hover:shadow-xl hover:shadow-blue-500/10 group relative overflow-hidden p-3 md:p-6">
@@ -29,7 +36,8 @@ const SummaryCard: React.FC<SummaryCardProps> = ({ label, value, rawValue, margi
                 <div className="min-w-0 flex-1 pr-1">
                     <p className="text-[8px] md:text-[10px] font-black text-slate-400 uppercase tracking-widest mb-0.5 md:mb-1">{label}</p>
                     <h3 className={cn(
-                        "text-[13px] md:text-[1.1rem] font-black tracking-tighter transition-colors whitespace-nowrap leading-tight",
+                        "font-black tracking-tighter transition-colors whitespace-nowrap leading-tight md:text-[1.1rem]",
+                        getDynamicFontSize(),
                         isNegative ? "text-red-500" : "text-slate-900 dark:text-white"
                     )}>
                         {value}

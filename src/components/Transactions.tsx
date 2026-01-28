@@ -271,6 +271,14 @@ const Transactions: React.FC<TransactionsProps> = ({ user, selectedPeriod, admin
 
     const currentGroups = formData.type === 'income' ? INCOME_GROUPS : EXPENSE_GROUPS;
 
+    const getDynamicFontSize = (value: number) => {
+        const absValue = Math.abs(value);
+        const digits = Math.floor(absValue).toString().length;
+        if (digits > 8) return "text-[16px] md:text-2xl"; // Very long numbers
+        if (digits > 5) return "text-[20px] md:text-2xl"; // Medium numbers
+        return "text-2xl"; // Standard
+    };
+
     return (
         <div className="space-y-8 animate-fade-in text-slate-900 dark:text-white">
             {/* Header / Summary */}
@@ -278,7 +286,9 @@ const Transactions: React.FC<TransactionsProps> = ({ user, selectedPeriod, admin
                 <div className="bg-white dark:bg-slate-900 p-4 md:p-6 rounded-xl md:rounded-[2rem] border border-slate-200 dark:border-slate-800 shadow-sm flex items-center justify-between">
                     <div>
                         <p className="text-xs font-black uppercase tracking-widest text-slate-500 mb-1">Entradas</p>
-                        <h3 className="text-2xl font-black text-emerald-500">{formatter.format(totalIncome)}</h3>
+                        <h3 className={cn("font-black text-emerald-500 transition-all", getDynamicFontSize(totalIncome))}>
+                            {formatter.format(totalIncome)}
+                        </h3>
                     </div>
                     <div className="p-3 bg-emerald-100 dark:bg-emerald-900/20 text-emerald-500 rounded-xl">
                         <TrendingUp size={24} />
@@ -288,7 +298,9 @@ const Transactions: React.FC<TransactionsProps> = ({ user, selectedPeriod, admin
                 <div className="bg-white dark:bg-slate-900 p-4 md:p-6 rounded-xl md:rounded-[2rem] border border-slate-200 dark:border-slate-800 shadow-sm flex items-center justify-between">
                     <div>
                         <p className="text-xs font-black uppercase tracking-widest text-slate-500 mb-1">Saídas</p>
-                        <h3 className="text-2xl font-black text-red-500">{formatter.format(totalExpense)}</h3>
+                        <h3 className={cn("font-black text-red-500 transition-all", getDynamicFontSize(totalExpense))}>
+                            {formatter.format(totalExpense)}
+                        </h3>
                     </div>
                     <div className="p-3 bg-red-100 dark:bg-red-900/20 text-red-500 rounded-xl">
                         <TrendingDown size={24} />
@@ -298,7 +310,10 @@ const Transactions: React.FC<TransactionsProps> = ({ user, selectedPeriod, admin
                 <div className="bg-white dark:bg-slate-900 p-4 md:p-6 rounded-xl md:rounded-[2rem] border border-slate-200 dark:border-slate-800 shadow-sm flex items-center justify-between">
                     <div>
                         <p className="text-xs font-black uppercase tracking-widest text-slate-500 mb-1">Saldo do Período</p>
-                        <h3 className={cn("text-2xl font-black", balance >= 0 ? "text-blue-500" : "text-red-500")}>
+                        <h3 className={cn("font-black transition-all",
+                            balance >= 0 ? "text-blue-500" : "text-red-500",
+                            getDynamicFontSize(balance)
+                        )}>
                             {formatter.format(balance)}
                         </h3>
                     </div>
