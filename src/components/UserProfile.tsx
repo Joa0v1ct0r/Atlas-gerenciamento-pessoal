@@ -53,7 +53,7 @@ const UserProfile: React.FC<UserProfileProps> = ({ user, onUpdate }) => {
     // Check if we are in "Monitoring Mode" (User viewed != Logged User)
     const isMonitoring = currentUser && currentUser.id !== user.id;
 
-    const onCropComplete = useCallback((croppedArea: any, croppedAreaPixels: any) => {
+    const onCropComplete = useCallback((_croppedArea: any, croppedAreaPixels: any) => {
         setCroppedAreaPixels(croppedAreaPixels);
     }, []);
 
