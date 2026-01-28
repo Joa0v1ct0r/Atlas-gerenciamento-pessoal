@@ -92,8 +92,8 @@ const AuthManager: React.FC<AuthManagerProps> = ({ t, theme, toggleTheme }) => {
                 <div className="bg-white dark:bg-black/90 backdrop-blur-3xl rounded-[2rem] md:rounded-[3rem] border border-slate-200/50 dark:border-white/10 p-5 md:p-10 shadow-2xl overflow-hidden shadow-black/20 dark:shadow-black/80">
                     <div className="text-center mb-3 md:mb-10">
                         <div className="w-12 h-12 md:w-24 md:h-24 mx-auto flex items-center justify-center mb-2 md:mb-6 relative group overflow-hidden">
-                            <Logo size={48} className="md:hidden transition-transform duration-700 group-hover:scale-110" />
-                            <Logo size={96} className="hidden md:block transition-transform duration-700 group-hover:scale-110" />
+                            <Logo size={48} theme={theme} className="md:hidden transition-transform duration-700 group-hover:scale-110" />
+                            <Logo size={96} theme={theme} className="hidden md:block transition-transform duration-700 group-hover:scale-110" />
                         </div>
                         <h2 className="text-xl md:text-3xl font-black text-slate-900 dark:text-white tracking-tighter uppercase">{t?.appName || "Atlas Finanças"}</h2>
                         <p className="text-slate-500 dark:text-slate-400 mt-0.5 md:mt-2 font-black uppercase tracking-[0.2em] text-[8px] md:text-[10px]">Titã das Finanças</p>
