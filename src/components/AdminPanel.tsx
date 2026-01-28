@@ -468,9 +468,9 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ onMonitor }) => {
                         </div>
 
                         <div className="bg-white dark:bg-slate-900 rounded-[2.5rem] border border-slate-200 dark:border-slate-800 overflow-hidden shadow-sm">
-                            <div className="px-8 py-6 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
-                                <h3 className="font-black uppercase tracking-widest text-[10px] text-slate-400">Emails Pré-Autorizados</h3>
-                                <span className="bg-slate-100 dark:bg-slate-800 px-3 py-1 rounded-full text-[10px] font-black">{authorizedEmails.length} Ativos</span>
+                            <div className="px-4 md:px-8 py-4 md:py-6 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2">
+                                <h3 className="font-black uppercase tracking-widest text-[9px] md:text-[10px] text-slate-400">Emails Pré-Autorizados</h3>
+                                <span className="bg-slate-100 dark:bg-slate-800 px-3 py-1 rounded-full text-[10px] font-black whitespace-nowrap shrink-0">{authorizedEmails.length} Ativos</span>
                             </div>
                             <div className="max-h-[500px] overflow-y-auto no-scrollbar">
                                 <div className="divide-y divide-slate-50 dark:divide-slate-800/50">
