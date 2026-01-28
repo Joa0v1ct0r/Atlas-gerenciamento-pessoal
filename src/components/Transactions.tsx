@@ -1,6 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import { supabase } from '../lib/supabase';
-import { Plus, Trash2, FileText, DollarSign, X, TrendingUp, TrendingDown, Filter, Pencil, UserCog } from 'lucide-react';
+import {
+    Plus, Trash2, FileText, DollarSign, X, TrendingUp, TrendingDown,
+    Filter, Pencil, UserCog, Lock, Unlock
+} from 'lucide-react';
 import { cn } from '../lib/utils';
 
 interface Transaction {
@@ -16,7 +19,10 @@ interface Transaction {
 interface TransactionsProps {
     user: any;
     selectedPeriod: { month: number; year: number };
-    adminUser?: any; // The admin performing the action, if any
+    isMonthClosed: boolean;
+    onToggleClosure: () => void;
+    isMonitoring: boolean;
+    adminUser?: any;
 }
 
 const INCOME_GROUPS = [
@@ -91,7 +97,7 @@ const EXPENSE_GROUPS = [
     }
 ];
 
-const Transactions: React.FC<TransactionsProps> = ({ user, selectedPeriod, adminUser }) => {
+const Transactions: React.FC<TransactionsProps> = ({ user, selectedPeriod, isMonthClosed, onToggleClosure, isMonitoring, adminUser }) => {
     const [transactions, setTransactions] = useState<Transaction[]>([]);
     const [isLoading, setIsLoading] = useState(true);
     const [isModalOpen, setIsModalOpen] = useState(false);
@@ -159,6 +165,12 @@ const Transactions: React.FC<TransactionsProps> = ({ user, selectedPeriod, admin
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
+
+        if (isMonthClosed && !isMonitoring) {
+            alert("Este mês está fechado para edições.");
+            return;
+        }
+
         setIsSubmitting(true);
 
         // Fix amount parsing for number input
@@ -236,6 +248,11 @@ const Transactions: React.FC<TransactionsProps> = ({ user, selectedPeriod, admin
     };
 
     const handleDelete = async (id: string) => {
+        if (isMonthClosed && !isMonitoring) {
+            alert("Este mês está fechado para edições.");
+            return;
+        }
+
         if (!confirm('Tem certeza que deseja excluir este lançamento?')) return;
 
         const { error } = await supabase
@@ -324,29 +341,72 @@ const Transactions: React.FC<TransactionsProps> = ({ user, selectedPeriod, admin
             </div>
 
             {/* Action Bar */}
-            <div className="flex justify-between items-center bg-white dark:bg-slate-900 p-3 md:p-4 rounded-xl md:rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm">
-                <div className="flex items-center gap-2 text-slate-500 text-[10px] md:text-sm font-bold">
-                    <Filter size={14} className="md:w-4 md:h-4" />
-                    <span>Filtrando por: {selectedPeriod.month + 1}/{selectedPeriod.year}</span>
+            <div className="flex flex-col md:flex-row gap-4 md:items-center justify-between bg-white dark:bg-slate-900 p-3 md:p-4 rounded-xl md:rounded-[2rem] border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden relative">
+
+                {isMonthClosed && (
+                    <div className="absolute top-0 left-0 w-1 h-full bg-amber-500"></div>
+                )}
+
+                <div className="flex flex-wrap items-center gap-3">
+                    <div className="flex items-center gap-2 text-slate-500 text-[10px] md:text-sm font-bold bg-slate-50 dark:bg-slate-800/50 px-3 py-1.5 rounded-lg border border-slate-100 dark:border-slate-800">
+                        <Filter size={14} className="md:w-4 md:h-4" />
+                        <span>{selectedPeriod.month + 1}/{selectedPeriod.year}</span>
+                    </div>
+
+                    {isMonthClosed && (
+                        <div className="flex items-center gap-2 text-amber-600 dark:text-amber-400 text-[10px] md:text-sm font-black bg-amber-500/10 px-3 py-1.5 rounded-lg border border-amber-500/20 uppercase tracking-tighter">
+                            <Lock size={14} className="animate-pulse" />
+                            <span>Mês Fechado</span>
+                        </div>
+                    )}
                 </div>
-                <button
-                    onClick={() => {
-                        setEditingId(null);
-                        setFormData({
-                            description: '',
-                            amount: '',
-                            type: 'income',
-                            group: '',
-                            category: '',
-                            date: new Date().toISOString().split('T')[0]
-                        });
-                        setIsModalOpen(true);
-                    }}
-                    className="flex items-center gap-1.5 md:gap-2 px-3 md:px-6 py-2 md:py-3 bg-blue-600 hover:bg-blue-500 text-white rounded-lg md:rounded-xl font-black text-[10px] md:text-sm shadow-lg shadow-blue-500/20 transition-all active:scale-95 shrink-0"
-                >
-                    <Plus size={16} className="md:w-5 md:h-5" />
-                    Lançar Dados
-                </button>
+
+                <div className="flex items-center gap-2">
+                    {/* Botão Fechar Mês (Solo para Admins em Monitoração) */}
+                    {isMonitoring && (
+                        <button
+                            onClick={onToggleClosure}
+                            className={cn(
+                                "flex items-center gap-2 px-4 md:px-6 py-2 md:py-3 rounded-xl font-black text-[10px] md:text-sm transition-all active:scale-95 shadow-lg",
+                                isMonthClosed
+                                    ? "bg-amber-500 text-white shadow-amber-500/20"
+                                    : "bg-slate-900 dark:bg-white dark:text-slate-900 text-white hover:opacity-90"
+                            )}
+                        >
+                            {isMonthClosed ? <Unlock size={16} /> : <Lock size={16} />}
+                            {isMonthClosed ? "Reabrir Mês" : "Fechar Mês"}
+                        </button>
+                    )}
+
+                    <button
+                        onClick={() => {
+                            if (isMonthClosed && !isMonitoring) {
+                                alert("Este mês está fechado para novos lançamentos.");
+                                return;
+                            }
+                            setEditingId(null);
+                            setFormData({
+                                description: '',
+                                amount: '',
+                                type: 'income',
+                                group: '',
+                                category: '',
+                                date: new Date().toISOString().split('T')[0]
+                            });
+                            setIsModalOpen(true);
+                        }}
+                        disabled={isMonthClosed && !isMonitoring}
+                        className={cn(
+                            "flex-1 md:flex-none flex items-center justify-center gap-1.5 md:gap-2 px-4 md:px-8 py-2 md:py-3 rounded-xl font-black text-[10px] md:text-sm shadow-xl transition-all active:scale-95",
+                            isMonthClosed && !isMonitoring
+                                ? "bg-slate-100 dark:bg-slate-800 text-slate-400 cursor-not-allowed"
+                                : "bg-blue-600 hover:bg-blue-500 text-white shadow-blue-500/20"
+                        )}
+                    >
+                        <Plus size={16} className="md:w-5 md:h-5" />
+                        Lançar Dados
+                    </button>
+                </div>
             </div>
 
             {/* List - Desktop Table */}
@@ -404,18 +464,34 @@ const Transactions: React.FC<TransactionsProps> = ({ user, selectedPeriod, admin
                                         <td className="p-6 text-center">
                                             <div className="flex items-center justify-center gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
                                                 <button
-                                                    onClick={() => handleEdit(t)}
-                                                    className="p-2 hover:bg-blue-50 dark:hover:bg-blue-900/20 text-slate-400 hover:text-blue-500 rounded-lg transition-colors"
-                                                    title="Editar"
+                                                    onClick={() => {
+                                                        if (isMonthClosed && !isMonitoring) {
+                                                            alert("Este mês está fechado para edições.");
+                                                            return;
+                                                        }
+                                                        handleEdit(t);
+                                                    }}
+                                                    className={cn(
+                                                        "p-2 rounded-lg transition-colors",
+                                                        isMonthClosed && !isMonitoring
+                                                            ? "bg-slate-50 dark:bg-slate-800 text-slate-300 cursor-not-allowed"
+                                                            : "hover:bg-blue-50 dark:hover:bg-blue-900/20 text-slate-400 hover:text-blue-500"
+                                                    )}
+                                                    title={isMonthClosed && !isMonitoring ? "Mês Fechado" : "Editar"}
                                                 >
-                                                    <Pencil size={18} />
+                                                    {isMonthClosed && !isMonitoring ? <Lock size={16} /> : <Pencil size={18} />}
                                                 </button>
                                                 <button
                                                     onClick={() => handleDelete(t.id)}
-                                                    className="p-2 hover:bg-red-50 dark:hover:bg-red-900/20 text-slate-400 hover:text-red-500 rounded-lg transition-colors"
-                                                    title="Excluir"
+                                                    className={cn(
+                                                        "p-2 rounded-lg transition-colors",
+                                                        isMonthClosed && !isMonitoring
+                                                            ? "bg-slate-50 dark:bg-slate-800 text-slate-300 cursor-not-allowed"
+                                                            : "hover:bg-red-50 dark:hover:bg-red-900/20 text-slate-400 hover:text-red-500"
+                                                    )}
+                                                    title={isMonthClosed && !isMonitoring ? "Mês Fechado" : "Excluir"}
                                                 >
-                                                    <Trash2 size={18} />
+                                                    {isMonthClosed && !isMonitoring ? <Lock size={16} /> : <Trash2 size={18} />}
                                                 </button>
                                             </div>
                                         </td>
@@ -460,16 +536,38 @@ const Transactions: React.FC<TransactionsProps> = ({ user, selectedPeriod, admin
                                 </span>
                                 <div className="flex items-center gap-1">
                                     <button
-                                        onClick={() => handleEdit(t)}
-                                        className="p-1.5 text-slate-400 hover:text-blue-500 rounded-lg transition-colors"
+                                        onClick={() => {
+                                            if (isMonthClosed && !isMonitoring) {
+                                                alert("Este mês está fechado para edições.");
+                                                return;
+                                            }
+                                            handleEdit(t);
+                                        }}
+                                        className={cn(
+                                            "p-1.5 rounded-lg transition-colors",
+                                            isMonthClosed && !isMonitoring
+                                                ? "bg-slate-100 dark:bg-slate-800 text-slate-300"
+                                                : "text-slate-400 hover:text-blue-500"
+                                        )}
                                     >
-                                        <Pencil size={14} />
+                                        {isMonthClosed && !isMonitoring ? <Lock size={14} /> : <Pencil size={14} />}
                                     </button>
                                     <button
-                                        onClick={() => handleDelete(t.id)}
-                                        className="p-1.5 text-slate-400 hover:text-red-500 rounded-lg transition-colors"
+                                        onClick={() => {
+                                            if (isMonthClosed && !isMonitoring) {
+                                                alert("Este mês está fechado para edições.");
+                                                return;
+                                            }
+                                            handleDelete(t.id);
+                                        }}
+                                        className={cn(
+                                            "p-1.5 rounded-lg transition-colors",
+                                            isMonthClosed && !isMonitoring
+                                                ? "bg-slate-100 dark:bg-slate-800 text-slate-300"
+                                                : "text-slate-400 hover:text-red-500"
+                                        )}
                                     >
-                                        <Trash2 size={14} />
+                                        {isMonthClosed && !isMonitoring ? <Lock size={14} /> : <Trash2 size={14} />}
                                     </button>
                                 </div>
                             </div>

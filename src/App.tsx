@@ -1,4 +1,5 @@
-import { ArrowUpRight, ArrowDownRight, DollarSign, BarChart3, TrendingUp, TrendingDown, EyeOff, ShieldAlert, LogOut, CheckCircle2 } from 'lucide-react';
+import { ArrowUpRight, ArrowDownRight, DollarSign, BarChart3, TrendingUp, TrendingDown, ShieldAlert, ShieldCheck, LogOut, CheckCircle2, Loader2 } from 'lucide-react';
+import { cn } from './lib/utils';
 import { getSummaryFromTransactions, Transaction } from './lib/calculations';
 import { supabase } from './lib/supabase';
 import { Session } from '@supabase/supabase-js';
@@ -59,6 +60,7 @@ const App = () => {
 
   // Real Data State
   const [transactions, setTransactions] = useState<any[]>([]);
+  const [isMonthClosed, setIsMonthClosed] = useState(false);
 
   const t = translations[language] as any;
 
@@ -92,8 +94,63 @@ const App = () => {
   useEffect(() => {
     if (effectiveUser?.id) {
       fetchTransactions();
+      checkMonthClosure();
     }
   }, [effectiveUser?.id, selectedPeriod.month, selectedPeriod.year, activeTab]);
+
+  const checkMonthClosure = async () => {
+    if (!effectiveUser?.id) return;
+    const { data } = await supabase
+      .from('closed_months')
+      .select('id')
+      .eq('user_id', effectiveUser.id)
+      .eq('month', selectedPeriod.month)
+      .eq('year', selectedPeriod.year)
+      .single();
+
+    setIsMonthClosed(!!data);
+  };
+
+  const toggleMonthClosure = async () => {
+    if (!effectiveUser?.id || !user?.role?.includes('admin')) return;
+
+    if (isMonthClosed) {
+      await supabase
+        .from('closed_months')
+        .delete()
+        .eq('user_id', effectiveUser.id)
+        .eq('month', selectedPeriod.month)
+        .eq('year', selectedPeriod.year);
+    } else {
+      await supabase
+        .from('closed_months')
+        .insert({
+          user_id: effectiveUser.id,
+          month: selectedPeriod.month,
+          year: selectedPeriod.year,
+          closed_by: user?.full_name || user?.email
+        });
+    }
+    checkMonthClosure();
+  };
+
+  const toggleDashboardBlock = async () => {
+    if (!effectiveUser?.id || !user?.role?.includes('admin')) return;
+
+    const newStatus = !effectiveUser.is_dashboard_blocked;
+    const { error } = await supabase
+      .from('users')
+      .update({ is_dashboard_blocked: newStatus })
+      .eq('id', effectiveUser.id);
+
+    if (!error) {
+      if (monitoringUser) {
+        setMonitoringUser({ ...monitoringUser, is_dashboard_blocked: newStatus });
+      } else {
+        setUser({ ...user, is_dashboard_blocked: newStatus });
+      }
+    }
+  };
 
   const fetchProfile = async (sessionUser: any) => {
     setIsLoadingUser(true);
@@ -395,18 +452,35 @@ const App = () => {
         <div className={monitoringUser ? "w-full max-w-7xl h-[85vh] md:h-[90vh] bg-white dark:bg-slate-950 rounded-2xl md:rounded-[3rem] shadow-2xl border-[6px] md:border-4 border-blue-500/50 relative flex overflow-hidden ring-4 md:ring-4 ring-blue-500/20" : "h-full"}>
 
           {monitoringUser && (
-            <div className="absolute bottom-4 md:bottom-auto left-1/2 -translate-x-1/2 md:left-auto md:translate-x-0 md:top-6 md:right-6 z-[60] flex items-center gap-2 md:gap-4 bg-slate-900/95 backdrop-blur-xl p-1.5 px-2 md:p-2 md:pl-6 rounded-full md:rounded-2xl shadow-2xl border border-white/10 animate-in slide-in-from-bottom-4 md:slide-in-from-top-4">
+            <div className="absolute bottom-4 md:bottom-auto left-1/2 -translate-x-1/2 md:left-auto md:translate-x-0 md:top-6 md:right-6 z-[60] flex flex-wrap items-center justify-center gap-2 md:gap-4 bg-slate-900/95 backdrop-blur-xl p-2 px-3 md:p-2 md:pl-6 rounded-2xl md:rounded-2xl shadow-2xl border border-white/10 animate-in slide-in-from-bottom-4 md:slide-in-from-top-4">
               <div className="flex flex-col items-center md:items-end md:mr-2">
                 <p className="hidden md:block text-[10px] font-black uppercase tracking-widest text-blue-400">Modo de Monitoração</p>
                 <p className="text-[9px] md:text-xs font-bold text-white whitespace-nowrap">
                   <span className="md:hidden text-blue-400 font-black">LIVE: </span>{monitoringUser.full_name}
                 </p>
               </div>
+
+              {/* Toggle Bloqueio Dashboard */}
+              <button
+                onClick={toggleDashboardBlock}
+                className={cn(
+                  "px-3 py-1.5 md:py-3 rounded-xl font-bold text-[9px] md:text-xs transition-all active:scale-95 flex items-center gap-2 shadow-lg",
+                  monitoringUser.is_dashboard_blocked
+                    ? "bg-amber-500 text-white shadow-amber-500/20"
+                    : "bg-slate-800 text-slate-300 hover:text-white border border-white/10"
+                )}
+                title={monitoringUser.is_dashboard_blocked ? "Desbloquear Dashboard" : "Bloquear Dashboard"}
+              >
+                {monitoringUser.is_dashboard_blocked ? <ShieldAlert size={14} /> : <ShieldCheck size={14} />}
+                <span className="hidden md:inline">{monitoringUser.is_dashboard_blocked ? "Dashboard Bloqueado" : "Bloquear Dashboard"}</span>
+                <span className="md:hidden">{monitoringUser.is_dashboard_blocked ? "Bloqueado" : "Bloquear"}</span>
+              </button>
+
               <button
                 onClick={exitMonitoring}
-                className="bg-red-500/90 hover:bg-red-600 text-white px-3 py-1 md:p-3 rounded-full md:rounded-xl font-bold text-[9px] md:text-xs flex items-center gap-1 md:gap-2 transition-all active:scale-95 shadow-lg shadow-red-500/20"
+                className="bg-red-500/90 hover:bg-red-600 text-white px-3 py-1.5 md:p-3 rounded-xl font-bold text-[9px] md:text-xs flex items-center gap-1 md:gap-2 transition-all active:scale-95 shadow-lg shadow-red-500/20"
               >
-                <EyeOff size={12} className="md:w-4 md:h-4" />
+                <LogOut size={12} className="md:w-4 md:h-4" />
                 <span className="md:inline">Sair</span>
               </button>
             </div>
@@ -446,65 +520,95 @@ const App = () => {
 
             {activeTab === 'dashboard' && (
               <div className="space-y-10 animate-fade-in">
-                <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 md:gap-6">
-                  {summaryData.map(item => (
-                    <SummaryCard key={item.label} {...item} />
-                  ))}
-                </div>
-
-                <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-                  <div className="lg:col-span-2">
-                    <DashboardCharts
-                      userId={effectiveUser?.id}
-                      grossRevenue={grossRevenue}
-                      netRevenue={netRevenue}
-                      costs={costs}
-                      opExpenses={opExpenses}
-                      deductions={deductions}
-                      taxProfit={taxProfit}
-                      netIncome={netIncome}
-                      netMargin={netMargin}
-                      salesProducts={salesProducts}
-                      services={services}
-                      otherIncome={otherIncome}
-                      marginSeries={marginSeries}
-                      costBreakdown={expenseBreakdown}
-                    />
-                  </div>
-
-                  <div className="bg-white dark:bg-slate-900 p-4 md:p-8 rounded-2xl md:rounded-[2.5rem] border border-slate-200 dark:border-slate-800 shadow-sm">
-                    <h3 className="text-base md:text-lg font-black tracking-tight mb-4 md:mb-8">Fluxo Detalhado</h3>
-                    <div className="space-y-3 md:space-y-6">
-                      <div className="flex items-center justify-between p-4 bg-slate-50 dark:bg-slate-800/50 rounded-2xl border border-slate-100 dark:border-slate-800">
-                        <div className="flex items-center gap-4">
-                          <div className="p-2 bg-blue-50 dark:bg-blue-900/20 text-blue-600 rounded-xl"><DollarSign size={20} /></div>
-                          <div>
-                            <p className="text-xs font-black uppercase tracking-widest text-slate-400">Total Receitas</p>
-                            <p className="text-sm font-bold">{formatCurrency(grossRevenue)}</p>
-                          </div>
-                        </div>
-                        <ArrowUpRight className="text-emerald-500" />
-                      </div>
-
-                      <div className="flex items-center justify-between p-4 bg-slate-50 dark:bg-slate-800/50 rounded-2xl border border-slate-100 dark:border-slate-800">
-                        <div className="flex items-center gap-4">
-                          <div className="p-2 bg-red-50 dark:bg-red-900/20 text-red-600 rounded-xl"><BarChart3 size={20} /></div>
-                          <div>
-                            <p className="text-xs font-black uppercase tracking-widest text-slate-400">Total Despesas</p>
-                            <p className="text-sm font-bold">{formatCurrency(Math.abs(costs + opExpenses + deductions))}</p>
-                          </div>
-                        </div>
-                        <ArrowDownRight className="text-red-500" />
-                      </div>
+                {effectiveUser?.is_dashboard_blocked && !monitoringUser ? (
+                  <div className="flex flex-col items-center justify-center p-8 md:p-20 text-center space-y-6 bg-blue-50/50 dark:bg-blue-900/10 rounded-[2.5rem] border-2 border-dashed border-blue-200 dark:border-blue-900/30">
+                    <div className="w-20 h-20 bg-blue-100 dark:bg-blue-900/30 text-blue-600 rounded-3xl flex items-center justify-center animate-pulse">
+                      <Loader2 size={40} className="animate-spin" />
+                    </div>
+                    <div className="max-w-md space-y-2">
+                      <h3 className="text-xl md:text-2xl font-black text-slate-900 dark:text-white uppercase tracking-tighter">Dados em Processamento</h3>
+                      <p className="text-slate-500 dark:text-slate-400 font-bold leading-relaxed">
+                        Estamos processando seus dados, iremos atualizar ao final do mês!
+                      </p>
                     </div>
                   </div>
-                </div>
+                ) : (
+                  <>
+                    <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 md:gap-6">
+                      {summaryData.map(item => (
+                        <SummaryCard key={item.label} {...item} />
+                      ))}
+                    </div>
+
+                    <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+                      <div className="lg:col-span-2">
+                        <DashboardCharts
+                          userId={effectiveUser?.id}
+                          grossRevenue={grossRevenue}
+                          netRevenue={netRevenue}
+                          costs={costs}
+                          opExpenses={opExpenses}
+                          deductions={deductions}
+                          taxProfit={taxProfit}
+                          netIncome={netIncome}
+                          netMargin={netMargin}
+                          salesProducts={salesProducts}
+                          services={services}
+                          otherIncome={otherIncome}
+                          marginSeries={marginSeries}
+                          costBreakdown={expenseBreakdown}
+                        />
+                      </div>
+
+                      <div className="bg-white dark:bg-slate-900 p-4 md:p-8 rounded-2xl md:rounded-[2.5rem] border border-slate-200 dark:border-slate-800 shadow-sm">
+                        <h3 className="text-base md:text-lg font-black tracking-tight mb-4 md:mb-8">Fluxo Detalhado</h3>
+                        <div className="space-y-3 md:space-y-6">
+                          <div className="flex items-center justify-between p-4 bg-slate-50 dark:bg-slate-800/50 rounded-2xl border border-slate-100 dark:border-slate-800">
+                            <div className="flex items-center gap-4">
+                              <div className="p-2 bg-blue-50 dark:bg-blue-900/20 text-blue-600 rounded-xl"><DollarSign size={20} /></div>
+                              <div>
+                                <p className="text-xs font-black uppercase tracking-widest text-slate-400">Total Receitas</p>
+                                <p className="text-sm font-bold">{formatCurrency(grossRevenue)}</p>
+                              </div>
+                            </div>
+                            <ArrowUpRight className="text-emerald-500" />
+                          </div>
+
+                          <div className="flex items-center justify-between p-4 bg-slate-50 dark:bg-slate-800/50 rounded-2xl border border-slate-100 dark:border-slate-800">
+                            <div className="flex items-center gap-4">
+                              <div className="p-2 bg-red-50 dark:bg-red-900/20 text-red-600 rounded-xl"><BarChart3 size={20} /></div>
+                              <div>
+                                <p className="text-xs font-black uppercase tracking-widest text-slate-400">Total Despesas</p>
+                                <p className="text-sm font-bold">{formatCurrency(Math.abs(costs + opExpenses + deductions))}</p>
+                              </div>
+                            </div>
+                            <ArrowDownRight className="text-red-500" />
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  </>
+                )}
               </div>
             )}
 
             {activeTab === 'dre' && (
               <div className="animate-fade-in">
-                <DRE data={dreData} t={t} userName={effectiveUser?.full_name} />
+                {effectiveUser?.is_dashboard_blocked && !monitoringUser ? (
+                  <div className="flex flex-col items-center justify-center p-8 md:p-20 text-center space-y-6 bg-blue-50/50 dark:bg-blue-900/10 rounded-[2.5rem] border-2 border-dashed border-blue-200 dark:border-blue-900/30">
+                    <div className="w-20 h-20 bg-blue-100 dark:bg-blue-900/30 text-blue-600 rounded-3xl flex items-center justify-center animate-pulse">
+                      <Loader2 size={40} className="animate-spin" />
+                    </div>
+                    <div className="max-w-md space-y-2">
+                      <h3 className="text-xl md:text-2xl font-black text-slate-900 dark:text-white uppercase tracking-tighter">DRE em Análise</h3>
+                      <p className="text-slate-500 dark:text-slate-400 font-bold leading-relaxed">
+                        Estamos processando seus dados, iremos atualizar ao final do mês!
+                      </p>
+                    </div>
+                  </div>
+                ) : (
+                  <DRE data={dreData} t={t} userName={effectiveUser?.full_name} />
+                )}
               </div>
             )}
 
@@ -512,8 +616,11 @@ const App = () => {
               <div className="animate-fade-in">
                 <Transactions
                   user={effectiveUser}
+                  adminUser={user}
                   selectedPeriod={selectedPeriod}
-                  adminUser={monitoringUser ? user : null}
+                  isMonthClosed={isMonthClosed}
+                  onToggleClosure={toggleMonthClosure}
+                  isMonitoring={!!monitoringUser}
                 />
               </div>
             )}
