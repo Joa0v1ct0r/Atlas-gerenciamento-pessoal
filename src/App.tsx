@@ -521,7 +521,7 @@ const App = () => {
 
             {activeTab === 'dashboard' && (
               <div className="space-y-10 animate-fade-in">
-                {effectiveUser?.is_dashboard_blocked && !monitoringUser ? (
+                {effectiveUser?.is_dashboard_blocked && !monitoringUser && !isMonthClosed ? (
                   <div className="flex flex-col items-center justify-center p-8 md:p-20 text-center space-y-6 bg-blue-50/50 dark:bg-blue-900/10 rounded-[2.5rem] border-2 border-dashed border-blue-200 dark:border-blue-900/30">
                     <div className="w-20 h-20 bg-blue-100 dark:bg-blue-900/30 text-blue-600 rounded-3xl flex items-center justify-center animate-pulse">
                       <Loader2 size={40} className="animate-spin" />
@@ -595,7 +595,7 @@ const App = () => {
 
             {activeTab === 'dre' && (
               <div className="animate-fade-in">
-                {effectiveUser?.is_dashboard_blocked && !monitoringUser ? (
+                {effectiveUser?.is_dashboard_blocked && !monitoringUser && !isMonthClosed ? (
                   <div className="flex flex-col items-center justify-center p-8 md:p-20 text-center space-y-6 bg-blue-50/50 dark:bg-blue-900/10 rounded-[2.5rem] border-2 border-dashed border-blue-200 dark:border-blue-900/30">
                     <div className="w-20 h-20 bg-blue-100 dark:bg-blue-900/30 text-blue-600 rounded-3xl flex items-center justify-center animate-pulse">
                       <Loader2 size={40} className="animate-spin" />
