@@ -15,6 +15,7 @@ import AdminPanel from './components/AdminPanel';
 import Sidebar from './components/Sidebar';
 import SummaryCard from './components/SummaryCard';
 import DRE from './components/DRE';
+import Logo from './components/Logo';
 
 // Translations
 const translations = {
@@ -394,22 +395,33 @@ const App = () => {
         <div className={monitoringUser ? "w-full max-w-7xl h-[85vh] md:h-[90vh] bg-white dark:bg-slate-950 rounded-2xl md:rounded-[3rem] shadow-2xl border-[6px] md:border-4 border-blue-500/50 relative flex overflow-hidden ring-4 md:ring-4 ring-blue-500/20" : "h-full"}>
 
           {monitoringUser && (
-            <div className="absolute top-3 md:top-6 right-3 md:right-6 z-50 flex items-center gap-2 md:gap-4 bg-slate-900/90 backdrop-blur-md p-1.5 pl-3 md:p-2 md:pl-6 rounded-xl md:rounded-2xl shadow-xl border border-white/10 animate-in slide-in-from-top-4">
-              <div className="flex flex-col items-end mr-1 md:mr-2">
-                <p className="text-[8px] md:text-[10px] font-black uppercase tracking-widest text-blue-400">Modo de Monitoração</p>
-                <p className="text-[10px] md:text-xs font-bold text-white">Acessando: {monitoringUser.full_name}</p>
+            <div className="absolute bottom-4 md:bottom-auto left-1/2 -translate-x-1/2 md:left-auto md:translate-x-0 md:top-6 md:right-6 z-[60] flex items-center gap-2 md:gap-4 bg-slate-900/95 backdrop-blur-xl p-1.5 px-2 md:p-2 md:pl-6 rounded-full md:rounded-2xl shadow-2xl border border-white/10 animate-in slide-in-from-bottom-4 md:slide-in-from-top-4">
+              <div className="flex flex-col items-center md:items-end md:mr-2">
+                <p className="hidden md:block text-[10px] font-black uppercase tracking-widest text-blue-400">Modo de Monitoração</p>
+                <p className="text-[9px] md:text-xs font-bold text-white whitespace-nowrap">
+                  <span className="md:hidden text-blue-400 font-black">LIVE: </span>{monitoringUser.full_name}
+                </p>
               </div>
               <button
                 onClick={exitMonitoring}
-                className="bg-red-500 hover:bg-red-600 text-white p-2 md:p-3 rounded-lg md:rounded-xl font-bold text-[10px] md:text-xs flex items-center gap-1 md:gap-2 transition-all active:scale-95"
+                className="bg-red-500/90 hover:bg-red-600 text-white px-3 py-1 md:p-3 rounded-full md:rounded-xl font-bold text-[9px] md:text-xs flex items-center gap-1 md:gap-2 transition-all active:scale-95 shadow-lg shadow-red-500/20"
               >
-                <EyeOff size={14} className="md:w-4 md:h-4" />
-                Sair
+                <EyeOff size={12} className="md:w-4 md:h-4" />
+                <span className="md:inline">Sair</span>
               </button>
             </div>
           )}
 
-          <div className={`w-full h-full overflow-y-auto no-scrollbar ${monitoringUser ? "p-3 pt-14 md:p-8 md:pt-20" : ""}`}>
+          <div className={`w-full h-full overflow-y-auto no-scrollbar ${monitoringUser ? "p-3 pt-4 pb-20 md:p-8 md:pt-20 md:pb-8" : "p-5 pt-8 md:p-8 pb-20 md:pb-8"}`}>
+            {/* Mobile Branding Header */}
+            {!monitoringUser && (
+              <div className="flex md:hidden items-center gap-3 mb-8 pt-2 animate-in fade-in slide-in-from-top-2 duration-500">
+                <div className="bg-blue-600 p-1.5 rounded-xl shadow-lg shadow-blue-500/20">
+                  <Logo size={24} />
+                </div>
+                <span className="text-lg font-black tracking-tighter text-slate-900 dark:text-white">ATLAS FINANÇAS</span>
+              </div>
+            )}
             {!monitoringUser && (
               <Header
                 title={t[activeTab] || activeTab}

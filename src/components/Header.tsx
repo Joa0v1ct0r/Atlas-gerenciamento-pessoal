@@ -21,7 +21,7 @@ const Header: React.FC<HeaderProps> = ({ title, selectedPeriod, setSelectedPerio
     return (
         <header className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 mb-10">
             <div>
-                <h1 className="text-3xl font-black text-slate-900 dark:text-white tracking-tight">
+                <h1 className="text-2xl md:text-3xl font-black text-slate-900 dark:text-white tracking-tight">
                     {title}
                 </h1>
                 <p className="text-slate-500 dark:text-slate-400 font-medium text-sm mt-1">

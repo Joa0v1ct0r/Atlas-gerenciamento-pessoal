@@ -189,8 +189,8 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ onMonitor }) => {
         <div className="space-y-8 animate-fade-in pb-20">
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
                 <div>
-                    <h2 className="text-3xl font-black tracking-tight text-slate-900 dark:text-white flex items-center gap-3">
-                        <Lock className="text-blue-500" size={32} />
+                    <h2 className="text-2xl md:text-3xl font-black tracking-tight text-slate-900 dark:text-white flex items-center gap-2 md:gap-3">
+                        <Lock className="text-blue-500 shrink-0 w-6 h-6 md:w-8 md:h-8" />
                         Controle de Acesso
                     </h2>
                     <p className="text-slate-500 font-medium mt-1">Gerencie permissões e cargos de todos os usuários do Atlas</p>
