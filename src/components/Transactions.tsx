@@ -97,6 +97,11 @@ const EXPENSE_GROUPS = [
     }
 ];
 
+const MONTH_NAMES = [
+    'Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho',
+    'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'
+];
+
 const Transactions: React.FC<TransactionsProps> = ({ user, selectedPeriod, isMonthClosed, onToggleClosure, isMonitoring, adminUser }) => {
     const [transactions, setTransactions] = useState<Transaction[]>([]);
     const [isLoading, setIsLoading] = useState(true);
@@ -111,8 +116,15 @@ const Transactions: React.FC<TransactionsProps> = ({ user, selectedPeriod, isMon
         type: 'income' as 'income' | 'expense',
         group: '', // Selected broad category ID
         category: '', // Selected detail ID (actual value saved)
-        date: new Date().toISOString().split('T')[0]
+        date: '' // Will be set on open
     });
+
+    const getSelectedPeriodDefaultDate = () => {
+        const now = new Date();
+        const isCurrentPeriod = now.getMonth() === selectedPeriod.month && now.getFullYear() === selectedPeriod.year;
+        const day = isCurrentPeriod ? now.getDate() : 1;
+        return `${selectedPeriod.year}-${String(selectedPeriod.month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+    };
 
     useEffect(() => {
         fetchTransactions();
@@ -240,7 +252,7 @@ const Transactions: React.FC<TransactionsProps> = ({ user, selectedPeriod, isMon
                 type: 'income',
                 group: '',
                 category: '',
-                date: new Date().toISOString().split('T')[0]
+                date: getSelectedPeriodDefaultDate()
             });
             fetchTransactions();
         }
@@ -391,7 +403,7 @@ const Transactions: React.FC<TransactionsProps> = ({ user, selectedPeriod, isMon
                                 type: 'income',
                                 group: '',
                                 category: '',
-                                date: new Date().toISOString().split('T')[0]
+                                date: getSelectedPeriodDefaultDate()
                             });
                             setIsModalOpen(true);
                         }}
@@ -691,13 +703,30 @@ const Transactions: React.FC<TransactionsProps> = ({ user, selectedPeriod, isMon
                                         </div>
                                         <div>
                                             <label className="block text-[10px] md:text-xs font-black uppercase tracking-widest text-slate-500 mb-1.5 md:mb-2">Data</label>
-                                            <input
-                                                required
-                                                type="date"
-                                                className="input-field py-2.5 md:py-3 text-sm"
-                                                value={formData.date}
-                                                onChange={e => setFormData({ ...formData, date: e.target.value })}
-                                            />
+                                            <div className="input-field flex items-center px-4 py-2.5 md:py-3 gap-2 bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800">
+                                                <div className="relative flex items-center gap-1 group">
+                                                    <select
+                                                        required
+                                                        className="bg-slate-100 dark:bg-slate-800 border-none px-2 py-0.5 rounded-md focus:ring-1 focus:ring-blue-500 font-black text-sm outline-none cursor-pointer appearance-none text-blue-600 dark:text-blue-400 min-w-[40px] text-center"
+                                                        value={formData.date ? parseInt(formData.date.split('-')[2]) : 1}
+                                                        onChange={e => {
+                                                            const newDay = e.target.value.padStart(2, '0');
+                                                            const [y, m] = formData.date.split('-');
+                                                            setFormData({ ...formData, date: `${y}-${m}-${newDay}` });
+                                                        }}
+                                                    >
+                                                        {Array.from({ length: new Date(selectedPeriod.year, selectedPeriod.month + 1, 0).getDate() }, (_, i) => i + 1).map(day => (
+                                                            <option key={day} value={day}>{day}</option>
+                                                        ))}
+                                                    </select>
+                                                    <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center px-1 text-blue-500">
+                                                        {/* Subtle indicator if needed */}
+                                                    </div>
+                                                </div>
+                                                <span className="text-slate-400 dark:text-slate-500 text-sm font-bold truncate">
+                                                    de {MONTH_NAMES[selectedPeriod.month]} de {selectedPeriod.year}
+                                                </span>
+                                            </div>
                                         </div>
                                     </div>
 

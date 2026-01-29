@@ -6,6 +6,9 @@ import {
 import {
     TrendingUp, DollarSign, Wallet, Activity,
     Loader2,
+    LayoutGrid,
+    AlertCircle, ThumbsUp, TrendingDown,
+    Info,
     Target, Zap, PieChart as PieIcon, BarChart3, Calendar
 } from 'lucide-react';
 import { cn } from '../lib/utils';
@@ -191,6 +194,109 @@ const DetailedDashboard: React.FC<DetailedDashboardProps> = ({ user, selectedPer
     // Best/Worst Month
     const bestMonth = [...historicalData].filter(d => d.revenue > 0).sort((a, b) => b.profit - a.profit)[0];
     const avgProfit = historicalData.reduce((acc, curr) => acc + curr.profit, 0) / (historicalData.filter(d => d.revenue > 0).length || 1);
+
+    // DYNAMIC INSIGHTS GENERATION
+    const insights = useMemo(() => {
+        if (!historicalData.length || historicalData.filter(d => d.revenue > 0).length === 0) return [];
+
+        const activeMonths = historicalData.filter(d => d.revenue > 0);
+        const currentData = historicalData[selectedPeriod.month];
+        const prevData = selectedPeriod.month > 0 ? historicalData[selectedPeriod.month - 1] : null;
+
+        const res: { type: 'success' | 'warning' | 'info'; text: string; icon: any }[] = [];
+
+        if (!currentData || currentData.revenue === 0) return [];
+
+        // 1. REVENUE INSIGHTS
+        const avgRevenue = activeMonths.reduce((a, b) => a + b.revenue, 0) / activeMonths.length;
+
+        // BASELINE INSIGHTS (When only 1 month exists or for absolute performance)
+        if (activeMonths.length === 1) {
+            res.push({
+                type: 'info',
+                icon: Info,
+                text: `Iniciando análise de ${currentData.name}: Sua performance inicial servirá como base para as próximas comparações e métricas de eficiência.`
+            });
+        }
+
+        // 1. REVENUE INSIGHTS
+        if (activeMonths.length > 1) {
+            if (currentData.revenue > avgRevenue * 1.1) {
+                res.push({
+                    type: 'success',
+                    icon: TrendingUp,
+                    text: `A receita de ${currentData.name} superou a média anual em ${(((currentData.revenue / avgRevenue) - 1) * 100).toFixed(0)}%, demonstrando um forte fôlego comercial.`
+                });
+            } else if (currentData.revenue < avgRevenue * 0.9) {
+                res.push({
+                    type: 'info',
+                    icon: AlertCircle,
+                    text: `O faturamento de ${currentData.name} ficou abaixo da média anual. Avalie se houve sazonalidade ou necessidade de novas ações comerciais.`
+                });
+            }
+        }
+
+        // 2. TREND DETECTION (3 Months)
+        if (selectedPeriod.month >= 2 && historicalData[selectedPeriod.month - 1].revenue > 0 && historicalData[selectedPeriod.month - 2].revenue > 0) {
+            const last3 = historicalData.slice(selectedPeriod.month - 2, selectedPeriod.month + 1);
+            const isRevenueFalling = last3[0].revenue > last3[1].revenue && last3[1].revenue > last3[2].revenue;
+            const isCostsRising = last3[0].costs < last3[1].costs && last3[1].costs < last3[2].costs;
+
+            if (isRevenueFalling) {
+                res.push({
+                    type: 'warning',
+                    icon: TrendingDown,
+                    text: `Atenção: A receita vem apresentando queda consecutiva há 3 meses. Recomenda-se revisar as estratégias de captação.`
+                });
+            }
+            if (isCostsRising && !isRevenueFalling) {
+                res.push({
+                    type: 'warning',
+                    icon: AlertCircle,
+                    text: `Os custos cresceram pelo terceiro mês seguido. Fique atento para que a estrutura não comprometa a estabilidade da margem.`
+                });
+            }
+        }
+
+        // 3. PROFITABILITY & MARGIN
+        const avgMargin = activeMonths.reduce((a, b) => a + b.margin, 0) / activeMonths.length;
+        if (currentData.margin > 20) { // Absolute good margin threshold
+            res.push({
+                type: 'success',
+                icon: ThumbsUp,
+                text: `Com uma margem líquida de ${currentData.margin.toFixed(1)}%, sua operação demonstrou uma saúde financeira robusta neste mês de ${currentData.name}.`
+            });
+        } else if (currentData.margin < 5 && currentData.revenue > 0) {
+            res.push({
+                type: 'warning',
+                icon: AlertCircle,
+                text: `A margem de ${currentData.margin.toFixed(1)}% está em nível crítico. Revise custos e despesas fixas para proteger a rentabilidade.`
+            });
+        }
+
+        if (activeMonths.length > 1 && currentData.margin < avgMargin * 0.9) {
+            res.push({
+                type: 'warning',
+                icon: Info,
+                text: `A margem deste mês ficou significativamente abaixo da média do ano, indicando pressão por custos ou despesas variáveis.`
+            });
+        }
+
+        // 4. EFFICIENCY ALERT
+        if (prevData && prevData.revenue > 0) {
+            const revVar = (currentData.revenue / prevData.revenue) - 1;
+            const costVar = (currentData.costs / (prevData.costs || 1)) - 1;
+            if (costVar > revVar && revVar > 0) {
+                res.push({
+                    type: 'warning',
+                    icon: Activity,
+                    text: `Neste mês, os custos cresceram mais rápido do que a receita, o que reduziu a eficiência em comparação ao período anterior.`
+                });
+            }
+        }
+
+        return res.slice(0, 3); // Top 3 insights
+    }, [historicalData, selectedPeriod]);
 
     if (isLoading) {
         return (
@@ -433,6 +539,107 @@ const DetailedDashboard: React.FC<DetailedDashboardProps> = ({ user, selectedPer
                 </div>
             </div>
 
+            {/* NEW: HEATMAP MENSAL */}
+            <div className="bg-white dark:bg-slate-900 p-4 sm:p-8 rounded-2xl sm:rounded-[2.5rem] border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
+                <h3 className="text-sm sm:text-xl font-black text-slate-900 dark:text-white mb-4 sm:mb-8 uppercase tracking-tight flex items-center gap-2 sm:gap-3">
+                    <LayoutGrid className="text-blue-500 w-4 h-4 sm:w-6 sm:h-6" />
+                    Mapa de Calor de Desempenho
+                </h3>
+                <div className="overflow-x-auto pb-4">
+                    <div className="min-w-[800px] space-y-2">
+                        <div className="grid grid-cols-[120px_repeat(12,1fr)] gap-2 mb-4">
+                            <div></div>
+                            {months.map(m => (
+                                <div key={m} className="text-center text-[10px] font-black uppercase text-slate-400">{m}</div>
+                            ))}
+                        </div>
+
+                        {[
+                            { label: 'Receita', key: 'revenue', format: (v: number) => `R$ ${(v / 1000).toFixed(0)}k` },
+                            { label: 'Custos', key: 'costs', format: (v: number) => `R$ ${(v / 1000).toFixed(0)}k`, inverse: true },
+                            { label: 'Despesas', key: 'expenses', format: (v: number) => `R$ ${(v / 1000).toFixed(0)}k`, inverse: true },
+                            { label: 'Lucro Líq.', key: 'profit', format: (v: number) => `R$ ${(v / 1000).toFixed(0)}k` },
+                            { label: 'Margem (%)', key: 'margin', format: (v: number) => `${v.toFixed(1)}%` },
+                        ].map((ind, i) => (
+                            <div key={i} className="grid grid-cols-[120px_repeat(12,1fr)] gap-2">
+                                <div className="text-[10px] font-black uppercase text-slate-500 flex items-center">{ind.label}</div>
+                                {historicalData.map((d, idx) => {
+                                    const values = historicalData.map(h => h[ind.key]).filter(v => v !== 0);
+                                    const avg = values.reduce((a, b) => a + b, 0) / (values.length || 1);
+                                    const val = d[ind.key];
+                                    const diff = (val - avg) / (avg || 1);
+
+                                    let colorClass = "bg-slate-50 dark:bg-slate-800/50 text-slate-400";
+                                    if (d.revenue > 0) {
+                                        const isGood = ind.inverse ? diff < -0.05 : diff > 0.05;
+                                        const isBad = ind.inverse ? diff > 0.05 : diff < -0.05;
+
+                                        if (isGood) colorClass = "bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20";
+                                        else if (isBad) colorClass = "bg-red-500/20 text-red-600 dark:text-red-400 border border-red-500/20";
+                                        else colorClass = "bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/10";
+                                    }
+
+                                    return (
+                                        <div
+                                            key={idx}
+                                            className={cn(
+                                                "h-12 rounded-xl flex flex-col items-center justify-center p-1 transition-all hover:scale-105 group relative",
+                                                colorClass
+                                            )}
+                                        >
+                                            <span className="text-[9px] font-black">
+                                                {d.revenue > 0 ? ind.format(val) : '-'}
+                                            </span>
+                                        </div>
+                                    );
+                                })}
+                            </div>
+                        ))}
+                    </div>
+                </div>
+
+                {/* INSIGHTS AUTOMÁTICOS */}
+                {insights.length > 0 && (
+                    <div className="mt-8 grid grid-cols-1 sm:grid-cols-3 gap-4 border-t border-slate-100 dark:border-slate-800 pt-8">
+                        {insights.map((insight, idx) => (
+                            <div
+                                key={idx}
+                                className={cn(
+                                    "p-4 sm:p-5 rounded-3xl border flex gap-3 sm:gap-4 items-start transition-all hover:translate-y-[-2px] animate-fade-in",
+                                    insight.type === 'success' ? "bg-emerald-500/5 border-emerald-500/20" :
+                                        insight.type === 'warning' ? "bg-amber-500/5 border-amber-500/20" :
+                                            "bg-blue-500/5 border-blue-500/20"
+                                )}
+                                style={{ animationDelay: `${idx * 150}ms` }}
+                            >
+                                <div className={cn(
+                                    "p-2 rounded-xl shrink-0 shadow-sm",
+                                    insight.type === 'success' ? "bg-emerald-500 text-white" :
+                                        insight.type === 'warning' ? "bg-amber-500 text-white" :
+                                            "bg-blue-500 text-white"
+                                )}>
+                                    <insight.icon size={18} />
+                                </div>
+                                <div className="space-y-1">
+                                    <h5 className={cn(
+                                        "text-[10px] font-black uppercase tracking-widest",
+                                        insight.type === 'success' ? "text-emerald-600" :
+                                            insight.type === 'warning' ? "text-amber-600" :
+                                                "text-blue-600"
+                                    )}>
+                                        {insight.type === 'success' ? 'Destaque Positivo' :
+                                            insight.type === 'warning' ? 'Ponto de Atenção' : 'Insight de Gestão'}
+                                    </h5>
+                                    <p className="text-[11px] sm:text-xs text-slate-600 dark:text-slate-400 font-bold leading-relaxed italic">
+                                        "{insight.text}"
+                                    </p>
+                                </div>
+                            </div>
+                        ))}
+                    </div>
+                )}
+            </div>
+
             {/* 6. COMPARAÇÃO ANUAL */}
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 lg:gap-8">
                 <div className="lg:col-span-2 bg-white dark:bg-slate-900 p-4 sm:p-8 rounded-2xl sm:rounded-[2.5rem] border border-slate-200 dark:border-slate-800 shadow-sm">
@@ -517,6 +724,76 @@ const DetailedDashboard: React.FC<DetailedDashboardProps> = ({ user, selectedPer
                             <Line type="monotone" name="M. Bruta (%)" dataKey="grossMargin" stroke="#3b82f6" strokeWidth={typeof window !== 'undefined' && window.innerWidth < 640 ? 1 : 2} dot={{ r: typeof window !== 'undefined' && window.innerWidth < 640 ? 2 : 4, fill: '#3b82f6' }} />
                         </ComposedChart>
                     </ResponsiveContainer>
+                </div>
+            </div>
+
+            {/* 9. EFICIÊNCIA REAL */}
+            <div className="bg-white dark:bg-slate-900 p-4 sm:p-8 rounded-2xl sm:rounded-[2.5rem] border border-slate-200 dark:border-slate-800 shadow-sm">
+                <h3 className="text-sm sm:text-xl font-black text-slate-900 dark:text-white mb-4 sm:mb-8 uppercase tracking-tight flex items-center gap-2 sm:gap-3">
+                    <Target className="text-indigo-500 w-4 h-4 sm:w-6 sm:h-6" />
+                    Eficiência Real (por R$ 1,00 faturado)
+                </h3>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 sm:gap-8">
+                    {[
+                        {
+                            label: 'Lucro Real',
+                            value: currentSummary.grossRevenue !== 0 ? currentSummary.netIncome / currentSummary.grossRevenue : 0,
+                            color: 'emerald',
+                            icon: TrendingUp,
+                            desc: 'O que sobra limpo'
+                        },
+                        {
+                            label: 'Custo Real',
+                            value: currentSummary.grossRevenue !== 0 ? Math.abs(currentSummary.costs) / currentSummary.grossRevenue : 0,
+                            color: 'amber',
+                            icon: Wallet,
+                            desc: 'O que o produto consome'
+                        },
+                        {
+                            label: 'Despesa Real',
+                            value: currentSummary.grossRevenue !== 0 ? Math.abs(currentSummary.opExpenses + currentSummary.deductions + currentSummary.taxProfit) / currentSummary.grossRevenue : 0,
+                            color: 'red',
+                            icon: Activity,
+                            desc: 'O que a estrutura consome'
+                        },
+                    ].map((item, idx) => (
+                        <div key={idx} className="relative p-6 sm:p-8 rounded-[2rem] bg-slate-50 dark:bg-slate-800/50 border border-slate-100 dark:border-slate-800 overflow-hidden group transition-all hover:shadow-lg">
+                            <div className="flex justify-between items-start mb-6">
+                                <div className={cn(
+                                    "p-3 rounded-2xl text-white shadow-lg",
+                                    item.color === 'emerald' ? 'bg-emerald-500' :
+                                        item.color === 'amber' ? 'bg-amber-500' : 'bg-red-500'
+                                )}>
+                                    <item.icon size={typeof window !== 'undefined' && window.innerWidth < 640 ? 16 : 24} />
+                                </div>
+                                <div className="text-right">
+                                    <span className="text-[10px] font-black uppercase tracking-widest text-slate-400 block mb-1">{item.label}</span>
+                                    <span className="text-[8px] font-bold text-slate-500 uppercase">{item.desc}</span>
+                                </div>
+                            </div>
+
+                            <div className="flex items-baseline gap-1 mb-4">
+                                <span className="text-sm font-black text-slate-400">R$</span>
+                                <h4 className="text-2xl sm:text-4xl font-black text-slate-900 dark:text-white tracking-tighter">
+                                    {item.value.toFixed(2)}
+                                </h4>
+                            </div>
+
+                            <div className="space-y-2">
+                                <div className="h-2 w-full bg-slate-200 dark:bg-slate-700 rounded-full overflow-hidden">
+                                    <div
+                                        className={cn(
+                                            "h-full rounded-full transition-all duration-1000 ease-out",
+                                            item.color === 'emerald' ? 'bg-emerald-500' :
+                                                item.color === 'amber' ? 'bg-amber-500' : 'bg-red-500'
+                                        )}
+                                        style={{ width: `${Math.min(100, item.value * 100)}%` }}
+                                    ></div>
+                                </div>
+                                <p className="text-[9px] text-slate-500 font-black uppercase tracking-widest text-center">a cada R$ 1,00 faturado</p>
+                            </div>
+                        </div>
+                    ))}
                 </div>
             </div>
         </div>
