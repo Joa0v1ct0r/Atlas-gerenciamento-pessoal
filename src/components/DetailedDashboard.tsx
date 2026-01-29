@@ -45,9 +45,6 @@ const DetailedDashboard: React.FC<DetailedDashboardProps> = ({ user, selectedPer
             const prevMonth = selectedPeriod.month === 0 ? 11 : selectedPeriod.month - 1;
             const prevYear = selectedPeriod.month === 0 ? selectedPeriod.year - 1 : selectedPeriod.year;
 
-            const prevStart = new Date(prevYear, prevMonth, 1).toISOString();
-            const prevEnd = new Date(prevYear, prevMonth + 1, 0).toISOString();
-
             // 2. Fetch Current Year Data for Evolution
             const yearEnd = new Date(selectedPeriod.year, 11, 31, 23, 59, 59).toISOString();
 
@@ -66,14 +63,14 @@ const DetailedDashboard: React.FC<DetailedDashboardProps> = ({ user, selectedPer
             const transactions = (allData || []) as Transaction[];
 
             // Process Previous Month
-            const prevTrans = transactions.filter(t => t.date >= prevStart && t.date <= prevEnd);
+            const prevMonthPrefix = `${prevYear}-${String(prevMonth + 1).padStart(2, '0')}`;
+            const prevTrans = transactions.filter(t => t.date.startsWith(prevMonthPrefix));
             setPrevPeriodData(getSummaryFromTransactions(prevTrans));
 
             // Process Monthly Evolution (Current Year)
             const monthlyStats = months.map((name, index) => {
-                const monthStart = new Date(selectedPeriod.year, index, 1).toISOString();
-                const monthEnd = new Date(selectedPeriod.year, index + 1, 0, 23, 59, 59).toISOString();
-                const monthTrans = transactions.filter(t => t.date >= monthStart && t.date <= monthEnd);
+                const monthPrefix = `${selectedPeriod.year}-${String(index + 1).padStart(2, '0')}`;
+                const monthTrans = transactions.filter(t => t.date.startsWith(monthPrefix));
                 const summary = getSummaryFromTransactions(monthTrans);
                 return {
                     name,
@@ -89,9 +86,8 @@ const DetailedDashboard: React.FC<DetailedDashboardProps> = ({ user, selectedPer
 
             // Process Yearly Comparison
             const yearlyStats = [selectedPeriod.year - 2, selectedPeriod.year - 1, selectedPeriod.year].map(year => {
-                const yStart = new Date(year, 0, 1).toISOString();
-                const yEnd = new Date(year, 11, 31, 23, 59, 59).toISOString();
-                const yTrans = transactions.filter(t => t.date >= yStart && t.date <= yEnd);
+                const yearPrefix = year.toString();
+                const yTrans = transactions.filter(t => t.date.startsWith(yearPrefix));
                 const summary = getSummaryFromTransactions(yTrans);
                 return {
                     year: year.toString(),
