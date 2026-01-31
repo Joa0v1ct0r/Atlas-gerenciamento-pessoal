@@ -166,7 +166,7 @@ const DetailedDashboard: React.FC<DetailedDashboardProps> = ({ user, selectedPer
 
     // Costs & Expenses Breakdowns
     const costsPieData = [
-        { name: 'Matéria-prima', value: Math.abs(currentSummary.costMaterial), color: '#f59e0b' },
+        { name: 'Suprimentos', value: Math.abs(currentSummary.costSuppliersTotal), color: '#f59e0b' },
         { name: 'Mão de Obra', value: Math.abs(currentSummary.costLabor), color: '#d97706' },
         { name: 'Depreciação', value: Math.abs(currentSummary.costDepreciationStore), color: '#b45309' },
     ].filter(d => d.value > 0);

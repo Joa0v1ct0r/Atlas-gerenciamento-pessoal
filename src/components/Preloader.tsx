@@ -12,7 +12,7 @@ const Preloader: React.FC = () => {
             hasShown = true;
             const timer = setTimeout(() => {
                 setIsVisible(false);
-            }, 3500); // Slightly more time to appreciate the premium animation
+            }, 3000);
             return () => clearTimeout(timer);
         }
     }, [isVisible]);

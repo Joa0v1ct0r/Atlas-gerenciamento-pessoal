@@ -24,6 +24,7 @@ interface UserProfile {
     role: 'user' | 'admin';
     is_authorized: boolean;
     created_at: string;
+    dre_overrides?: any;
 }
 
 interface AuthorizedEmail {

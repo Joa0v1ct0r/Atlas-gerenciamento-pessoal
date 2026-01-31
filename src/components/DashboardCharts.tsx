@@ -216,7 +216,7 @@ const DashboardCharts: React.FC<DashboardChartsProps> = ({
                 )}
             </div>
 
-            <div className="flex-1 w-full min-h-[180px] md:min-h-[300px] flex items-center justify-center relative">
+            <div className="w-full h-[250px] md:h-[350px] flex items-center justify-center relative">
                 {isLoadingComp ? (
                     <div className="flex flex-col items-center gap-3">
                         <Loader2 className="animate-spin text-blue-500" size={32} />
@@ -303,7 +303,7 @@ const DashboardCharts: React.FC<DashboardChartsProps> = ({
                                                 contentStyle={{ borderRadius: '16px', border: 'none', boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)', backgroundColor: 'rgba(255,255,255,0.95)' }}
                                                 formatter={(value: any) => [formatCurrency(value), '']}
                                             />
-                                            <Bar dataKey="value" radius={[4, 4, 4, 4]} barSize={25} className="md:barSize-[40]">
+                                            <Bar dataKey="value" radius={[4, 4, 4, 4]} barSize={35}>
                                                 {flowData.map((entry, index) => (
                                                     <Cell key={`cell-${index}`} fill={entry.color} />
                                                 ))}

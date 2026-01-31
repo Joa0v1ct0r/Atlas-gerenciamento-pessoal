@@ -5,6 +5,7 @@ import {
     Filter, Pencil, UserCog, Lock, Unlock
 } from 'lucide-react';
 import { cn } from '../lib/utils';
+import { getDREStructure, DREPreset } from '../lib/dre_structure';
 
 interface Transaction {
     id: string;
@@ -13,6 +14,7 @@ interface Transaction {
     type: 'income' | 'expense';
     category: string;
     date: string;
+    payment_method?: string;
     last_edited_by?: string;
 }
 
@@ -23,86 +25,72 @@ interface TransactionsProps {
     onToggleClosure: () => void;
     isMonitoring: boolean;
     adminUser?: any;
+    activePreset?: DREPreset | null;
 }
 
-const INCOME_GROUPS = [
-    {
-        id: 'operational',
-        label: 'RECEITAS OPERACIONAIS',
-        options: [
-            { id: 'sales_products', label: 'Vendas de Produtos' },
-            { id: 'services', label: 'Prestação de Serviços' },
-            { id: 'other_income', label: 'Outras Receitas' }
-        ]
-    }
-];
-
-const EXPENSE_GROUPS = [
-    {
-        id: 'cpv',
-        label: 'CUSTO DOS PRODUTOS VENDIDOS (CPV)',
-        options: [
-            { id: 'cost_suppliers_1', label: 'Fornecedores 1' },
-            { id: 'cost_suppliers_2', label: 'Fornecedores 2' },
-            { id: 'cost_suppliers_3', label: 'Fornecedores 3' },
-            { id: 'cost_depreciation_store', label: 'Depreciações - Loja' }
-        ]
-    },
-    {
-        id: 'variable',
-        label: 'CUSTOS VARIÁVEIS',
-        options: [
-            { id: 'cost_other_variable', label: 'Outros Custos Variáveis' }
-        ]
-    },
-    {
-        id: 'deductions',
-        label: 'DEDUÇÕES E TRIBUTAÇÃO',
-        options: [
-            { id: 'tax_icms_iss', label: 'ICMS / ISS' },
-            { id: 'tax_pis_cofins', label: 'PIS / COFINS' }
-        ]
-    },
-    {
-        id: 'depreciation_group',
-        label: 'DEPRECIAÇÃO E AMORTIZAÇÃO',
-        options: [
-            { id: 'depreciation', label: 'Depreciação e Amortização' }
-        ]
-    },
-    {
-        id: 'fixed',
-        label: 'CUSTO FIXO',
-        options: [
-            { id: 'exp_rent', label: 'Aluguel' },
-            { id: 'exp_water', label: 'Água' },
-            { id: 'exp_energy', label: 'Luz' },
-            { id: 'exp_internet', label: 'Internet' },
-            { id: 'exp_salary', label: 'Salários' },
-            { id: 'exp_clt', label: 'Encargos CLT' },
-            { id: 'exp_accounting', label: 'Contabilidade' },
-            { id: 'exp_prolabore', label: 'Pró-labore' },
-            { id: 'exp_software', label: 'Licença de Software' },
-            { id: 'exp_insurance', label: 'Seguros' }
-        ]
-    },
-    {
-        id: 'taxes',
-        label: 'IMPOSTOS (SOBRE LUCRO)',
-        options: [
-            { id: 'tax_profit_income', label: 'Impostos sobre o Lucro' },
-            { id: 'tax_csll', label: 'CSLL' },
-            { id: 'tax_irpj', label: 'IRPJ' }
-        ]
-    }
-];
-
+// Static fallbacks for structure if needed, but we'll prefer dynamic building
 const MONTH_NAMES = [
     'Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho',
     'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'
 ];
 
-const Transactions: React.FC<TransactionsProps> = ({ user, selectedPeriod, isMonthClosed, onToggleClosure, isMonitoring, adminUser }) => {
+const PAYMENT_METHODS = [
+    { id: 'dinheiro', label: 'Dinheiro' },
+    { id: 'pix', label: 'Pix' },
+    { id: 'cartao_credito', label: 'Cartão Crédito' },
+    { id: 'cartao_debito', label: 'Cartão Débito' },
+    { id: 'cheque', label: 'Cheque' }
+];
+
+const Transactions: React.FC<TransactionsProps> = ({ user, selectedPeriod, isMonthClosed, onToggleClosure, isMonitoring, adminUser, activePreset }) => {
+    // Build Dynamic Groups from Preset
+    const dreStructure = getDREStructure(activePreset?.config?.items);
+
+    // Get all visible leaf categories (items with parent_id)
+    const allItems = dreStructure.filter(i => i.visible && i.parent_id);
+    const allGroups = dreStructure.filter(i => i.visible && i.is_group);
+
+    const buildGroups = (rootGroupId: string) => {
+        // Find immediate children of the root that are groups
+        const subGroups = allGroups.filter(g => g.parent_id === rootGroupId);
+
+        const groups: any[] = [];
+
+        // Root might have direct leaf children
+        const rootLeafs = allItems.filter(i => i.parent_id === rootGroupId);
+        if (rootLeafs.length > 0) {
+            groups.push({
+                id: rootGroupId,
+                label: dreStructure.find(s => s.id === rootGroupId)?.label || 'Principal',
+                options: rootLeafs.map(l => ({ id: l.id, label: l.label }))
+            });
+        }
+
+        // Add subgroups and their leaf children
+        subGroups.forEach(sg => {
+            const sgLeafs = allItems.filter(i => i.parent_id === sg.id);
+            if (sgLeafs.length > 0) {
+                groups.push({
+                    id: sg.id,
+                    label: sg.label,
+                    options: sgLeafs.map(l => ({ id: l.id, label: l.label }))
+                });
+            }
+        });
+
+        return groups;
+    };
+
+    const incomeGroups = buildGroups('group_gross_revenue');
+
+    // Expenses are spread across multiple root groups in DRE structure
+    const expenseGroups = [
+        ...buildGroups('group_deductions'),
+        ...buildGroups('group_costs'),
+        ...buildGroups('group_op_expenses'),
+        ...buildGroups('group_depreciation'),
+        ...buildGroups('group_taxes')
+    ];
     const [transactions, setTransactions] = useState<Transaction[]>([]);
     const [isLoading, setIsLoading] = useState(true);
     const [isModalOpen, setIsModalOpen] = useState(false);
@@ -116,6 +104,7 @@ const Transactions: React.FC<TransactionsProps> = ({ user, selectedPeriod, isMon
         type: 'income' as 'income' | 'expense',
         group: '', // Selected broad category ID
         category: '', // Selected detail ID (actual value saved)
+        payment_method: '',
         date: '' // Will be set on open
     });
 
@@ -154,10 +143,10 @@ const Transactions: React.FC<TransactionsProps> = ({ user, selectedPeriod, isMon
 
     const handleEdit = (transaction: Transaction) => {
         // Find group based on category
-        const allGroups = transaction.type === 'income' ? INCOME_GROUPS : EXPENSE_GROUPS;
+        const allGroups = transaction.type === 'income' ? incomeGroups : expenseGroups;
         let foundGroup = '';
         for (const group of allGroups) {
-            if (group.options.find(opt => opt.id === transaction.category)) {
+            if (group.options.find((opt: any) => opt.id === transaction.category)) {
                 foundGroup = group.id;
                 break;
             }
@@ -170,6 +159,7 @@ const Transactions: React.FC<TransactionsProps> = ({ user, selectedPeriod, isMon
             type: transaction.type,
             group: foundGroup,
             category: transaction.category,
+            payment_method: transaction.payment_method || '',
             date: transaction.date
         });
         setIsModalOpen(true);
@@ -197,9 +187,9 @@ const Transactions: React.FC<TransactionsProps> = ({ user, selectedPeriod, isMon
         // If description is empty, use the category label
         let descriptionToSend = formData.description.trim();
         if (!descriptionToSend) {
-            const allGroups = [...INCOME_GROUPS, ...EXPENSE_GROUPS];
+            const allGroups = [...incomeGroups, ...expenseGroups];
             for (const group of allGroups) {
-                const option = group.options.find(opt => opt.id === formData.category);
+                const option = group.options.find((opt: any) => opt.id === formData.category);
                 if (option) {
                     descriptionToSend = option.label;
                     break;
@@ -216,6 +206,7 @@ const Transactions: React.FC<TransactionsProps> = ({ user, selectedPeriod, isMon
             amount: amountValue,
             type: formData.type,
             category: formData.category,
+            payment_method: formData.payment_method,
             date: formData.date,
             last_edited_by: adminUser ? adminUser.full_name : null,
             last_edited_at: adminUser ? new Date().toISOString() : null
@@ -252,6 +243,7 @@ const Transactions: React.FC<TransactionsProps> = ({ user, selectedPeriod, isMon
                 type: 'income',
                 group: '',
                 category: '',
+                payment_method: '',
                 date: getSelectedPeriodDefaultDate()
             });
             fetchTransactions();
@@ -290,15 +282,15 @@ const Transactions: React.FC<TransactionsProps> = ({ user, selectedPeriod, isMon
 
     // Helper to find label for a category ID
     const getCategoryLabel = (id: string) => {
-        const allGroups = [...INCOME_GROUPS, ...EXPENSE_GROUPS];
+        const allGroups = [...incomeGroups, ...expenseGroups];
         for (const group of allGroups) {
-            const option = group.options.find(opt => opt.id === id);
+            const option = group.options.find((opt: any) => opt.id === id);
             if (option) return option.label;
         }
         return id;
     };
 
-    const currentGroups = formData.type === 'income' ? INCOME_GROUPS : EXPENSE_GROUPS;
+    const currentGroups = formData.type === 'income' ? incomeGroups : expenseGroups;
 
     const getDynamicFontSize = (value: number) => {
         const absValue = Math.abs(value);
@@ -403,6 +395,7 @@ const Transactions: React.FC<TransactionsProps> = ({ user, selectedPeriod, isMon
                                 type: 'income',
                                 group: '',
                                 category: '',
+                                payment_method: '',
                                 date: getSelectedPeriodDefaultDate()
                             });
                             setIsModalOpen(true);
@@ -430,6 +423,7 @@ const Transactions: React.FC<TransactionsProps> = ({ user, selectedPeriod, isMon
                                 <th className="p-6 text-xs font-black uppercase tracking-widest text-slate-500">Data</th>
                                 <th className="p-6 text-xs font-black uppercase tracking-widest text-slate-500">Descrição</th>
                                 <th className="p-6 text-xs font-black uppercase tracking-widest text-slate-500">Categoria</th>
+                                <th className="p-6 text-xs font-black uppercase tracking-widest text-slate-500">Pagamento</th>
                                 <th className="p-6 text-xs font-black uppercase tracking-widest text-slate-500 text-right">Valor</th>
                                 <th className="p-6 text-xs font-black uppercase tracking-widest text-slate-500 text-center">Ações</th>
                             </tr>
@@ -468,6 +462,11 @@ const Transactions: React.FC<TransactionsProps> = ({ user, selectedPeriod, isMon
                                         <td className="p-6">
                                             <span className="px-3 py-1 bg-slate-100 dark:bg-slate-800 rounded-lg text-xs font-bold text-slate-600 dark:text-slate-400">
                                                 {getCategoryLabel(t.category)}
+                                            </span>
+                                        </td>
+                                        <td className="p-6">
+                                            <span className="text-xs font-bold text-slate-500 uppercase tracking-tight">
+                                                {PAYMENT_METHODS.find(pm => pm.id === t.payment_method)?.label || '-'}
                                             </span>
                                         </td>
                                         <td className={cn("p-6 text-right font-black font-mono", t.type === 'income' ? "text-emerald-500" : "text-red-500")}>
@@ -536,7 +535,13 @@ const Transactions: React.FC<TransactionsProps> = ({ user, selectedPeriod, isMon
                             <div className="flex justify-between items-start mb-2">
                                 <div className="flex-1 min-w-0">
                                     <p className="font-bold text-sm text-slate-900 dark:text-white truncate">{t.description}</p>
-                                    <p className="text-[10px] text-slate-400 font-medium mt-0.5">{getCategoryLabel(t.category)}</p>
+                                    <div className="flex items-center gap-2 mt-0.5">
+                                        <p className="text-[10px] text-slate-400 font-medium">{getCategoryLabel(t.category)}</p>
+                                        <span className="text-[10px] text-slate-300">•</span>
+                                        <p className="text-[10px] text-blue-500 font-bold uppercase tracking-tight">
+                                            {PAYMENT_METHODS.find(pm => pm.id === t.payment_method)?.label || '-'}
+                                        </p>
+                                    </div>
                                 </div>
                                 <span className={cn("font-mono font-black text-sm shrink-0 ml-2", t.type === 'income' ? "text-emerald-500" : "text-red-500")}>
                                     {formatter.format(t.amount)}
@@ -653,7 +658,7 @@ const Transactions: React.FC<TransactionsProps> = ({ user, selectedPeriod, isMon
                                             onChange={e => setFormData({ ...formData, group: e.target.value, category: '' })}
                                         >
                                             <option value="">Selecione o grupo...</option>
-                                            {currentGroups.map(group => (
+                                            {currentGroups.map((group: any) => (
                                                 <option key={group.id} value={group.id}>{group.label}</option>
                                             ))}
                                         </select>
@@ -682,7 +687,7 @@ const Transactions: React.FC<TransactionsProps> = ({ user, selectedPeriod, isMon
                                             <option value="">
                                                 {formData.group ? "Selecione o detalhe..." : "Selecione primeiro a categoria"}
                                             </option>
-                                            {formData.group && currentGroups.find(g => g.id === formData.group)?.options.map(opt => (
+                                            {formData.group && currentGroups.find((g: any) => g.id === formData.group)?.options.map((opt: any) => (
                                                 <option key={opt.id} value={opt.id}>{opt.label}</option>
                                             ))}
                                         </select>
@@ -719,15 +724,27 @@ const Transactions: React.FC<TransactionsProps> = ({ user, selectedPeriod, isMon
                                                             <option key={day} value={day}>{day}</option>
                                                         ))}
                                                     </select>
-                                                    <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center px-1 text-blue-500">
-                                                        {/* Subtle indicator if needed */}
-                                                    </div>
                                                 </div>
                                                 <span className="text-slate-400 dark:text-slate-500 text-sm font-bold truncate">
                                                     de {MONTH_NAMES[selectedPeriod.month]} de {selectedPeriod.year}
                                                 </span>
                                             </div>
                                         </div>
+                                    </div>
+
+                                    <div>
+                                        <label className="block text-[10px] md:text-xs font-black uppercase tracking-widest text-slate-500 mb-1.5 md:mb-2">Forma de Pagamento</label>
+                                        <select
+                                            required
+                                            className="input-field appearance-none py-2.5 md:py-3 text-sm"
+                                            value={formData.payment_method}
+                                            onChange={e => setFormData({ ...formData, payment_method: e.target.value })}
+                                        >
+                                            <option value="">Selecione a forma de pagamento...</option>
+                                            {PAYMENT_METHODS.map(method => (
+                                                <option key={method.id} value={method.id}>{method.label}</option>
+                                            ))}
+                                        </select>
                                     </div>
 
                                     <div>
