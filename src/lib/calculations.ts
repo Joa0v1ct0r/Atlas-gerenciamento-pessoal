@@ -1,3 +1,5 @@
+import { APP_CONFIG } from './app_config';
+
 export interface Transaction {
     id: string;
     user_id: string;
@@ -193,10 +195,21 @@ export const getSummaryFromTransactions = (transactions: Transaction[]) => {
         ebit,
         marginSeries: Array.from({ length: 31 }, (_, i) => {
             const day = i + 1;
-            const dayTransactions = transactions.filter(t => new Date(t.date).getDate() <= day);
+            const dayTransactions = transactions.filter(t => {
+                const trDate = new Date(t.date);
+                // Use UTC date to match how other parts of the app handle days
+                const trDay = trDate.getUTCDate();
+                return trDay <= day;
+            });
+
+            // Revenue / Inflows
+            const isPersonal = APP_CONFIG.dre_type === 'pessoal';
+            const revenueCategories = isPersonal
+                ? ['inc_salary', 'inc_freelance', 'inc_benefits', 'inc_passive', 'inc_others']
+                : ['sales_products', 'services', 'other_income'];
 
             const dayRevenue = dayTransactions
-                .filter(t => ['sales_products', 'services', 'other_income'].includes(t.category))
+                .filter(t => revenueCategories.includes(t.category))
                 .reduce((sum, t) => sum + t.amount, 0);
 
             const dayOutflow = dayTransactions
@@ -207,7 +220,9 @@ export const getSummaryFromTransactions = (transactions: Transaction[]) => {
                 .filter(t => t.type === 'income')
                 .reduce((sum, t) => sum + t.amount, 0);
 
-            const dayMargin = dayRevenue !== 0 ? ((dayInflow - dayOutflow) / dayRevenue) * 100 : 0;
+            // For personal, "Margin" is (Accumulated Income - Accumulated Expense) / Accumulated Income
+            // For business, it's (Net Profit / Gross Revenue)
+            const dayMargin = dayRevenue > 0 ? ((dayInflow - dayOutflow) / dayRevenue) * 100 : 0;
 
             return {
                 day,
