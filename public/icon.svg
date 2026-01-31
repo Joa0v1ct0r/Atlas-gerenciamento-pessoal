@@ -1,9 +1,9 @@
 <svg width="512" height="512" viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg">
-  <circle cx="50" cy="50" r="48" fill="#2563EB" />
-  <circle cx="50" cy="50" r="32" stroke="white" strokeWidth="2" opacity="0.95" />
-  <ellipse cx="50" cy="50" rx="14" ry="32" stroke="white" strokeWidth="2" opacity="0.85" />
-  <path d="M22 41 Q50 46 78 41" stroke="white" strokeWidth="2" opacity="0.85" fill="none" />
-  <path d="M22 59 Q50 54 78 59" stroke="white" strokeWidth="2" opacity="0.85" fill="none" />
-  <line x1="50" y1="18" x2="50" y2="82" stroke="white" strokeWidth="2" opacity="0.95" />
-  <line x1="18" y1="50" x2="82" y2="50" stroke="white" strokeWidth="2" opacity="0.95" />
+  <circle cx="50" cy="50" r="48" fill="#0d9488" />
+  <circle cx="50" cy="50" r="32" stroke="white" stroke-width="1.5" opacity="0.95" />
+  <ellipse cx="50" cy="50" rx="14" ry="32" stroke="white" stroke-width="1.5" opacity="0.8" />
+  <path d="M22 41 Q50 46 78 41" stroke="white" stroke-width="1.5" opacity="0.8" fill="none" />
+  <path d="M22 59 Q50 54 78 59" stroke="white" stroke-width="1.5" opacity="0.8" fill="none" />
+  <line x1="50" y1="18" x2="50" y2="82" stroke="white" stroke-width="1.5" opacity="0.95" />
+  <line x1="18" y1="50" x2="82" y2="50" stroke="white" stroke-width="1.5" opacity="0.95" />
 </svg>

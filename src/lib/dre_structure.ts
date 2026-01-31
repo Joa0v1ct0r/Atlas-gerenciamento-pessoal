@@ -1,3 +1,5 @@
+import { APP_CONFIG } from './app_config';
+
 export interface DREConfigItem {
     id: string;
     label: string;
@@ -86,16 +88,56 @@ export const BASE_DRE_STRUCTURE: DREConfigItem[] = [
     { id: 'depreciation', label: 'Depreciação e Amortização', visible: true, order: 1, parent_id: 'group_depreciation' }
 ];
 
-export const getDREStructure = (presetConfig?: Record<string, Partial<DREConfigItem>>) => {
-    if (!presetConfig) return BASE_DRE_STRUCTURE;
+export const PERSONAL_DRE_STRUCTURE: DREConfigItem[] = [
+    // --- GROUPS ---
+    { id: 'group_inflows', label: '(+) Receitas', visible: true, order: 10, is_group: true },
+    { id: 'group_fixed_costs', label: '(-) Custos Fixos', visible: true, order: 20, is_group: true },
+    { id: 'group_variable_expenses', label: '(-) Despesas Variáveis', visible: true, order: 30, is_group: true },
+    { id: 'group_investments', label: '(-) Investimentos / Reservas', visible: true, order: 40, is_group: true },
+    { id: 'group_result', label: '(=) Resultado Mensal', visible: true, order: 50, is_group: true },
 
-    const baseItems = BASE_DRE_STRUCTURE.map(baseItem => {
+    // --- LEAF NODES ---
+    // Receitas
+    { id: 'inc_salary', label: 'Salário', visible: true, order: 1, parent_id: 'group_inflows' },
+    { id: 'inc_freelance', label: 'Renda Extra / Freelance', visible: true, order: 2, parent_id: 'group_inflows' },
+    { id: 'inc_benefits', label: 'Auxílios', visible: true, order: 3, parent_id: 'group_inflows' },
+    { id: 'inc_passive', label: 'Renda Passiva', visible: true, order: 4, parent_id: 'group_inflows' },
+    { id: 'inc_others', label: 'Outros', visible: true, order: 5, parent_id: 'group_inflows' },
+
+    // Custos Fixos
+    { id: 'fix_rent', label: 'Aluguel / Financiamento', visible: true, order: 1, parent_id: 'group_fixed_costs' },
+    { id: 'fix_utilities', label: 'Água, Luz, Internet', visible: true, order: 2, parent_id: 'group_fixed_costs' },
+    { id: 'fix_food', label: 'Alimentação', visible: true, order: 3, parent_id: 'group_fixed_costs' },
+    { id: 'fix_transport', label: 'Transporte', visible: true, order: 4, parent_id: 'group_fixed_costs' },
+    { id: 'fix_health', label: 'Saúde', visible: true, order: 5, parent_id: 'group_fixed_costs' },
+    { id: 'fix_education', label: 'Educação', visible: true, order: 6, parent_id: 'group_fixed_costs' },
+
+    // Despesas Variáveis
+    { id: 'var_leisure', label: 'Lazer', visible: true, order: 1, parent_id: 'group_variable_expenses' },
+    { id: 'var_subscriptions', label: 'Assinaturas', visible: true, order: 2, parent_id: 'group_variable_expenses' },
+    { id: 'var_shopping', label: 'Compras não essenciais', visible: true, order: 3, parent_id: 'group_variable_expenses' },
+    { id: 'var_delivery', label: 'Delivery', visible: true, order: 4, parent_id: 'group_variable_expenses' },
+    { id: 'var_travel', label: 'Viagens', visible: true, order: 5, parent_id: 'group_variable_expenses' },
+
+    // Investimentos
+    { id: 'inv_emergency', label: 'Reserva de Emergência', visible: true, order: 1, parent_id: 'group_investments' },
+    { id: 'inv_investments', label: 'Investimentos', visible: true, order: 2, parent_id: 'group_investments' },
+    { id: 'inv_savings', label: 'Poupança', visible: true, order: 3, parent_id: 'group_investments' },
+    { id: 'inv_goals', label: 'Metas Financeiras', visible: true, order: 4, parent_id: 'group_investments' }
+];
+
+export const getDREStructure = (presetConfig?: Record<string, Partial<DREConfigItem>>) => {
+    const activeStructure = APP_CONFIG.dre_type === 'pessoal' ? PERSONAL_DRE_STRUCTURE : BASE_DRE_STRUCTURE;
+
+    if (!presetConfig) return activeStructure;
+
+    const baseItems = activeStructure.map(baseItem => {
         const override = presetConfig[baseItem.id];
         if (!override) return baseItem;
         return { ...baseItem, ...override };
     });
 
-    const baseIds = new Set(BASE_DRE_STRUCTURE.map(i => i.id));
+    const baseIds = new Set(activeStructure.map(i => i.id));
     const customItems = Object.entries(presetConfig)
         .filter(([id]) => !baseIds.has(id))
         .map(([id, config]) => ({ id, ...config } as DREConfigItem));

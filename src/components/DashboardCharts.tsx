@@ -28,6 +28,7 @@ interface DashboardChartsProps {
         opExpenses: number;
         investments: number;
     };
+    isPersonal?: boolean;
 }
 
 const months = [
@@ -44,7 +45,8 @@ const DashboardCharts: React.FC<DashboardChartsProps> = ({
     taxProfit,
     netIncome,
     marginSeries,
-    costBreakdown
+    costBreakdown,
+    isPersonal = false
 }) => {
     const [chartType, setChartType] = useState<'flow' | 'costs' | 'margin'>('flow');
     const [isComparisonMode, setIsComparisonMode] = useState(false);
@@ -98,37 +100,47 @@ const DashboardCharts: React.FC<DashboardChartsProps> = ({
 
     const comparisonData = [
         {
-            name: 'Receita',
-            period1: compData1?.grossRevenue || 0,
-            period2: compData2?.grossRevenue || 0
+            name: isPersonal ? 'Entradas' : 'Receita',
+            period1: compData1?.grossRevenue || (isPersonal ? compData1?.personal?.totalInflows : 0) || 0,
+            period2: compData2?.grossRevenue || (isPersonal ? compData2?.personal?.totalInflows : 0) || 0
         },
         {
-            name: 'Custos',
-            period1: Math.abs(compData1?.costs || 0),
-            period2: Math.abs(compData2?.costs || 0)
+            name: isPersonal ? 'Custos Fixos' : 'Custos',
+            period1: Math.abs(compData1?.costs || (isPersonal ? compData1?.personal?.totalFixedCosts : 0) || 0),
+            period2: Math.abs(compData2?.costs || (isPersonal ? compData2?.personal?.totalFixedCosts : 0) || 0)
         },
         {
-            name: 'Despesas',
-            period1: Math.abs((compData1?.opExpenses || 0) + (compData1?.deductions || 0) + (compData1?.taxProfit || 0)),
-            period2: Math.abs((compData2?.opExpenses || 0) + (compData2?.deductions || 0) + (compData2?.taxProfit || 0))
+            name: isPersonal ? 'Desp. Variáveis' : 'Despesas',
+            period1: Math.abs((compData1?.opExpenses || (isPersonal ? compData1?.personal?.totalVariableExpenses : 0) || 0) + (isPersonal ? 0 : ((compData1?.deductions || 0) + (compData1?.taxProfit || 0)))),
+            period2: Math.abs((compData2?.opExpenses || (isPersonal ? compData2?.personal?.totalVariableExpenses : 0) || 0) + (isPersonal ? 0 : ((compData2?.deductions || 0) + (compData2?.taxProfit || 0))))
         },
         {
-            name: 'Lucro',
-            period1: compData1?.netIncome || 0,
-            period2: compData2?.netIncome || 0
+            name: isPersonal ? 'Resultado' : 'Lucro',
+            period1: compData1?.netIncome || (isPersonal ? compData1?.personal?.personalResult : 0) || 0,
+            period2: compData2?.netIncome || (isPersonal ? compData2?.personal?.personalResult : 0) || 0
         },
     ];
 
     // Data for Flow Chart (Bar)
-    const flowData = [
-        { name: 'Receita', value: grossRevenue, color: '#3b82f6' }, // Blue
+    const flowData = isPersonal ? [
+        { name: 'Entradas', value: grossRevenue, color: '#0d9488' },
+        { name: 'Custos Fixos', value: costs, color: '#f59e0b' },
+        { name: 'Variáveis', value: opExpenses, color: '#ef4444' }, // Pure variable
+        { name: 'Resultado', value: netIncome, color: netIncome >= 0 ? '#0d9488' : '#ef4444' }, // Result
+    ] : [
+        { name: 'Receita', value: grossRevenue, color: '#0d9488' }, // Blue
         { name: 'Custos', value: costs, color: '#f59e0b' }, // Amber
         { name: 'Despesas', value: opExpenses + deductions + taxProfit, color: '#ef4444' }, // Red
-        { name: 'Lucro', value: netIncome, color: netIncome >= 0 ? '#10b981' : '#ef4444' }, // Emerald or Red
+        { name: 'Lucro', value: netIncome, color: netIncome >= 0 ? '#0d9488' : '#ef4444' }, // Emerald or Red
     ];
 
     // Data for Cost Breakdown (Pie)
-    const costsData = [
+    // Data for Cost Breakdown (Pie)
+    const costsData = isPersonal ? [
+        { name: 'Custos Fixos', value: costBreakdown.costs, color: '#f59e0b' },
+        { name: 'Variáveis', value: costBreakdown.opExpenses, color: '#ef4444' },
+        { name: 'Investimentos', value: costBreakdown.investments, color: '#0d9488' } // using Green for investments
+    ].filter(d => d.value > 0) : [
         { name: 'Custos (CPV)', value: costBreakdown.costs, color: '#f59e0b' }, // Amber
         { name: 'Despesas Ops', value: costBreakdown.opExpenses, color: '#ef4444' }, // Red
         { name: 'Impostos', value: costBreakdown.taxes, color: '#6366f1' }, // Indigo
@@ -160,7 +172,7 @@ const DashboardCharts: React.FC<DashboardChartsProps> = ({
                         {isComparisonMode ? "Comparação" : "Análise Financeira"}
                     </h3>
                     <p className="text-[9px] md:text-xs font-bold text-slate-500 uppercase tracking-widest mt-0.5 md:mt-1 group-hover:text-blue-400">
-                        {isComparisonMode ? "Mês a Mês" : "Situação do Mês Atual"}
+                        {isComparisonMode ? "Mês a Mês" : isPersonal ? "Visão do Mês Atual" : "Situação do Mês Atual"}
                     </p>
                 </button>
 
@@ -172,7 +184,7 @@ const DashboardCharts: React.FC<DashboardChartsProps> = ({
                                 "p-2 rounded-lg transition-all duration-300",
                                 chartType === 'flow' ? "bg-white dark:bg-slate-700 text-blue-500 shadow-sm" : "text-slate-400 hover:text-slate-600 dark:hover:text-slate-300"
                             )}
-                            title="Fluxo de Caixa"
+                            title={isPersonal ? "Fluxo de Entradas e Saídas" : "Fluxo de Caixa"}
                         >
                             <BarChart3 size={18} strokeWidth={2.5} />
                         </button>
@@ -182,7 +194,7 @@ const DashboardCharts: React.FC<DashboardChartsProps> = ({
                                 "p-2 rounded-lg transition-all duration-300",
                                 chartType === 'costs' ? "bg-white dark:bg-slate-700 text-orange-500 shadow-sm" : "text-slate-400 hover:text-slate-600 dark:hover:text-slate-300"
                             )}
-                            title="Composição de Custos"
+                            title={isPersonal ? "Distribuição de Gastos" : "Composição de Custos"}
                         >
                             <PieIcon size={18} strokeWidth={2.5} />
                         </button>
@@ -192,7 +204,7 @@ const DashboardCharts: React.FC<DashboardChartsProps> = ({
                                 "p-2 rounded-lg transition-all duration-300",
                                 chartType === 'margin' ? "bg-white dark:bg-slate-700 text-emerald-500 shadow-sm" : "text-slate-400 hover:text-slate-600 dark:hover:text-slate-300"
                             )}
-                            title="Margem de Lucro"
+                            title={isPersonal ? "Capacidade de Poupança" : "Margem de Lucro"}
                         >
                             <TrendingUp size={18} strokeWidth={2.5} />
                         </button>
@@ -222,7 +234,7 @@ const DashboardCharts: React.FC<DashboardChartsProps> = ({
                         <Loader2 className="animate-spin text-blue-500" size={32} />
                         <p className="text-[10px] font-black uppercase tracking-widest text-slate-400">Processando Comparativo...</p>
                     </div>
-                ) : grossRevenue === 0 && !isComparisonMode ? (
+                ) : (grossRevenue === 0 && (costs === 0 && opExpenses === 0 && deductions === 0)) && !isComparisonMode ? (
                     <div className="text-center text-slate-400 flex flex-col items-center animate-pulse">
                         <div className="w-16 h-16 rounded-full bg-slate-100 dark:bg-slate-800 flex items-center justify-center mb-4">
                             <BarChart3 className="opacity-20" size={32} />
@@ -234,18 +246,18 @@ const DashboardCharts: React.FC<DashboardChartsProps> = ({
                         {isComparisonMode ? (
                             <ResponsiveContainer width="100%" height="100%">
                                 <BarChart data={comparisonData} margin={{ top: 20, right: 0, bottom: 0, left: 10 }}>
-                                    <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e2e8f0" className="dark:opacity-10" />
+                                    <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e7e5e4" className="dark:opacity-10" />
                                     <XAxis
                                         dataKey="name"
                                         axisLine={false}
                                         tickLine={false}
-                                        tick={{ fontSize: 11, fontWeight: 800, fill: '#94a3b8' }}
+                                        tick={{ fontSize: 11, fontWeight: 800, fill: '#a8a29e' }}
                                         dy={10}
                                     />
                                     <YAxis
                                         axisLine={false}
                                         tickLine={false}
-                                        tick={{ fontSize: 11, fontWeight: 800, fill: '#94a3b8' }}
+                                        tick={{ fontSize: 11, fontWeight: 800, fill: '#a8a29e' }}
                                         tickFormatter={(value: number) => {
                                             if (value >= 1000) return `${(value / 1000).toFixed(0)}k`;
                                             return value.toString();
@@ -271,8 +283,8 @@ const DashboardCharts: React.FC<DashboardChartsProps> = ({
                                             </span>
                                         )}
                                     />
-                                    <Bar dataKey="period1" name="Period 1" fill="#94a3b8" radius={[4, 4, 0, 0]} barSize={15} />
-                                    <Bar dataKey="period2" name="Period 2" fill="#3b82f6" radius={[4, 4, 0, 0]} barSize={15} />
+                                    <Bar dataKey="period1" name="Period 1" fill="#a8a29e" radius={[4, 4, 0, 0]} barSize={15} />
+                                    <Bar dataKey="period2" name="Period 2" fill="#0d9488" radius={[4, 4, 0, 0]} barSize={15} />
                                 </BarChart>
                             </ResponsiveContainer>
                         ) : (
@@ -280,18 +292,18 @@ const DashboardCharts: React.FC<DashboardChartsProps> = ({
                                 {chartType === 'flow' && (
                                     <ResponsiveContainer width="100%" height="100%">
                                         <BarChart data={flowData} margin={{ top: 20, right: 0, bottom: 0, left: 10 }}>
-                                            <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e2e8f0" className="dark:opacity-10" />
+                                            <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e7e5e4" className="dark:opacity-10" />
                                             <XAxis
                                                 dataKey="name"
                                                 axisLine={false}
                                                 tickLine={false}
-                                                tick={{ fontSize: 11, fontWeight: 800, fill: '#94a3b8' }}
+                                                tick={{ fontSize: 11, fontWeight: 800, fill: '#a8a29e' }}
                                                 dy={10}
                                             />
                                             <YAxis
                                                 axisLine={false}
                                                 tickLine={false}
-                                                tick={{ fontSize: 11, fontWeight: 800, fill: '#94a3b8' }}
+                                                tick={{ fontSize: 11, fontWeight: 800, fill: '#a8a29e' }}
                                                 tickFormatter={(value: number) => {
                                                     if (value >= 1000000) return `${(value / 1000000).toFixed(1)}M`;
                                                     if (value >= 1000) return `${(value / 1000).toFixed(0)}k`;
@@ -403,22 +415,22 @@ const DashboardCharts: React.FC<DashboardChartsProps> = ({
                                         <AreaChart data={marginData} margin={{ top: 20, right: 0, bottom: 0, left: 0 }}>
                                             <defs>
                                                 <linearGradient id="colorMargin" x1="0" y1="0" x2="0" y2="1">
-                                                    <stop offset="5%" stopColor="#10b981" stopOpacity={0.3} />
-                                                    <stop offset="95%" stopColor="#10b981" stopOpacity={0} />
+                                                    <stop offset="5%" stopColor="#0d9488" stopOpacity={0.3} />
+                                                    <stop offset="95%" stopColor="#0d9488" stopOpacity={0} />
                                                 </linearGradient>
                                             </defs>
-                                            <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e2e8f0" className="dark:opacity-10" />
+                                            <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e7e5e4" className="dark:opacity-10" />
                                             <XAxis
                                                 dataKey="day"
                                                 axisLine={false}
                                                 tickLine={false}
-                                                tick={{ fontSize: 11, fontWeight: 800, fill: '#94a3b8' }}
+                                                tick={{ fontSize: 11, fontWeight: 800, fill: '#a8a29e' }}
                                                 dy={10}
                                             />
                                             <YAxis
                                                 axisLine={false}
                                                 tickLine={false}
-                                                tick={{ fontSize: 11, fontWeight: 800, fill: '#94a3b8' }}
+                                                tick={{ fontSize: 11, fontWeight: 800, fill: '#a8a29e' }}
                                                 tickFormatter={(value: number) => `${value.toFixed(0)}%`}
                                             />
                                             <Tooltip
@@ -429,7 +441,7 @@ const DashboardCharts: React.FC<DashboardChartsProps> = ({
                                             <Area
                                                 type="monotone"
                                                 dataKey="margin"
-                                                stroke="#10b981"
+                                                stroke="#0d9488"
                                                 strokeWidth={3}
                                                 fillOpacity={1}
                                                 fill="url(#colorMargin)"
@@ -448,9 +460,9 @@ const DashboardCharts: React.FC<DashboardChartsProps> = ({
                 <div className="flex gap-2">
                     {!isComparisonMode && (
                         <>
-                            {chartType === 'flow' && <span className="text-[8px] md:text-[10px] font-black uppercase bg-blue-50 dark:bg-blue-900/20 text-blue-500 px-2 md:px-3 py-0.5 md:py-1 rounded-full">Fluxo de Caixa</span>}
-                            {chartType === 'costs' && <span className="text-[8px] md:text-[10px] font-black uppercase bg-orange-50 dark:bg-orange-900/20 text-orange-500 px-2 md:px-3 py-0.5 md:py-1 rounded-full">Custos e Despesas</span>}
-                            {chartType === 'margin' && <span className="text-[8px] md:text-[10px] font-black uppercase bg-emerald-50 dark:bg-emerald-900/20 text-emerald-500 px-2 md:px-3 py-0.5 md:py-1 rounded-full">Eficiência Operacional</span>}
+                            {chartType === 'flow' && <span className="text-[8px] md:text-[10px] font-black uppercase bg-blue-50 dark:bg-blue-900/20 text-blue-500 px-2 md:px-3 py-0.5 md:py-1 rounded-full">{isPersonal ? "Balanço Mensal" : "Fluxo de Caixa"}</span>}
+                            {chartType === 'costs' && <span className="text-[8px] md:text-[10px] font-black uppercase bg-orange-50 dark:bg-orange-900/20 text-orange-500 px-2 md:px-3 py-0.5 md:py-1 rounded-full">{isPersonal ? "Onde foi meu dinheiro?" : "Custos e Despesas"}</span>}
+                            {chartType === 'margin' && <span className="text-[8px] md:text-[10px] font-black uppercase bg-emerald-50 dark:bg-emerald-900/20 text-emerald-500 px-2 md:px-3 py-0.5 md:py-1 rounded-full">{isPersonal ? "Saúde Financeira" : "Eficiência Operacional"}</span>}
                         </>
                     )}
                     {isComparisonMode && (

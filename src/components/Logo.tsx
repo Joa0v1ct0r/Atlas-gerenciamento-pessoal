@@ -28,19 +28,12 @@ const Logo: React.FC<LogoProps> = ({ className, size = 48 }) => {
             xmlns="http://www.w3.org/2000/svg"
             className={className}
         >
-            <defs>
-                <linearGradient id="logoGlobeGradient" x1="0" y1="0" x2="100" y2="100" gradientUnits="userSpaceOnUse">
-                    <stop offset="0%" stopColor="#2563EB" />
-                    <stop offset="100%" stopColor="#1E40AF" />
-                </linearGradient>
-            </defs>
-
             <motion.circle
                 cx="50" cy="50" r="48"
                 initial={{ scale: 0 }}
                 animate={{ scale: 1 }}
                 transition={{ duration: 1, ease: [0.34, 1.56, 0.64, 1] }}
-                className="fill-[#0f172a] dark:fill-[url(#logoGlobeGradient)]"
+                fill="#0d9488"
             />
 
             <motion.circle

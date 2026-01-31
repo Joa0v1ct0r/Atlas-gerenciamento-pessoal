@@ -1,11 +1,12 @@
 import React, { useState, useEffect } from 'react';
 import { supabase } from '../lib/supabase';
+import { APP_CONFIG } from '../lib/app_config';
 import {
     Plus, Trash2, FileText, DollarSign, X, TrendingUp, TrendingDown,
     Filter, Pencil, UserCog, Lock, Unlock
 } from 'lucide-react';
 import { cn } from '../lib/utils';
-import { getDREStructure, DREPreset } from '../lib/dre_structure';
+import { getDREStructure, DREPreset, DREConfigItem } from '../lib/dre_structure';
 
 interface Transaction {
     id: string;
@@ -26,6 +27,7 @@ interface TransactionsProps {
     isMonitoring: boolean;
     adminUser?: any;
     activePreset?: DREPreset | null;
+    userOverrides?: Record<string, Partial<DREConfigItem>> | null;
 }
 
 // Static fallbacks for structure if needed, but we'll prefer dynamic building
@@ -42,9 +44,9 @@ const PAYMENT_METHODS = [
     { id: 'cheque', label: 'Cheque' }
 ];
 
-const Transactions: React.FC<TransactionsProps> = ({ user, selectedPeriod, isMonthClosed, onToggleClosure, isMonitoring, adminUser, activePreset }) => {
-    // Build Dynamic Groups from Preset
-    const dreStructure = getDREStructure(activePreset?.config?.items);
+const Transactions: React.FC<TransactionsProps> = ({ user, selectedPeriod, isMonthClosed, onToggleClosure, isMonitoring, adminUser, activePreset, userOverrides }) => {
+    // Build Dynamic Groups from Preset and Overrides
+    const dreStructure = getDREStructure(userOverrides || activePreset?.config?.items);
 
     // Get all visible leaf categories (items with parent_id)
     const allItems = dreStructure.filter(i => i.visible && i.parent_id);
@@ -81,10 +83,15 @@ const Transactions: React.FC<TransactionsProps> = ({ user, selectedPeriod, isMon
         return groups;
     };
 
-    const incomeGroups = buildGroups('group_gross_revenue');
+    const incomeGroups = APP_CONFIG.dre_type === 'pessoal'
+        ? buildGroups('group_inflows')
+        : buildGroups('group_gross_revenue');
 
-    // Expenses are spread across multiple root groups in DRE structure
-    const expenseGroups = [
+    const expenseGroups = APP_CONFIG.dre_type === 'pessoal' ? [
+        ...buildGroups('group_fixed_costs'),
+        ...buildGroups('group_variable_expenses'),
+        ...buildGroups('group_investments')
+    ] : [
         ...buildGroups('group_deductions'),
         ...buildGroups('group_costs'),
         ...buildGroups('group_op_expenses'),
@@ -123,7 +130,7 @@ const Transactions: React.FC<TransactionsProps> = ({ user, selectedPeriod, isMon
         setIsLoading(true);
         // Date range for selected period
         const startDate = new Date(selectedPeriod.year, selectedPeriod.month, 1).toISOString();
-        const endDate = new Date(selectedPeriod.year, selectedPeriod.month + 1, 0).toISOString();
+        const endDate = new Date(selectedPeriod.year, selectedPeriod.month + 1, 0, 23, 59, 59, 999).toISOString();
 
         const { data, error } = await supabase
             .from('transactions')
@@ -160,7 +167,7 @@ const Transactions: React.FC<TransactionsProps> = ({ user, selectedPeriod, isMon
             group: foundGroup,
             category: transaction.category,
             payment_method: transaction.payment_method || '',
-            date: transaction.date
+            date: transaction.date.split('T')[0]
         });
         setIsModalOpen(true);
     };
@@ -207,7 +214,7 @@ const Transactions: React.FC<TransactionsProps> = ({ user, selectedPeriod, isMon
             type: formData.type,
             category: formData.category,
             payment_method: formData.payment_method,
-            date: formData.date,
+            date: `${formData.date}T12:00:00.000Z`,
             last_edited_by: adminUser ? adminUser.full_name : null,
             last_edited_at: adminUser ? new Date().toISOString() : null
         };

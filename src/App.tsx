@@ -1,5 +1,5 @@
 // DEPLOYMENT CHECK: 2026-01-31
-import { DollarSign, BarChart3, TrendingUp, TrendingDown, ShieldAlert, Loader2 } from 'lucide-react';
+import { DollarSign, BarChart3, TrendingUp, TrendingDown, ShieldAlert, Loader2, Wallet, PiggyBank } from 'lucide-react';
 import { cn } from './lib/utils';
 import { getSummaryFromTransactions } from './lib/calculations';
 import { supabase } from './lib/supabase';
@@ -19,6 +19,7 @@ import Sidebar from './components/Sidebar';
 import SummaryCard from './components/SummaryCard';
 import DRE from './components/DRE';
 import { getDREStructure, DREPreset, DREConfigItem } from './lib/dre_structure';
+import { APP_CONFIG } from './lib/app_config';
 
 // Translations
 const translations = {
@@ -27,7 +28,7 @@ const translations = {
     dashboard: "Dashboard",
     detailed_dashboard: "Dashboard Detalhado",
     transactions: "Lançar Dados",
-    dre: "DRE",
+    dre: APP_CONFIG.dre_type === 'pessoal' ? "Fluxo Financeiro" : "DRE",
     admin: "Administração",
     settings: "Configurações",
     logout: "Sair do Sistema",
@@ -72,8 +73,7 @@ const App = () => {
   const [selectedPeriod, setSelectedPeriod] = useState({ month: new Date().getMonth(), year: new Date().getFullYear() });
   const [user, setUser] = useState<any>(null);
   const [monitoringUser, setMonitoringUser] = useState<any>(null);
-  const [isLoadingUser, setIsLoadingUser] = useState(true);
-  const [isPreloaderDone, setIsPreloaderDone] = useState(false);
+  const [isInitialLoad, setIsInitialLoad] = useState(true);
 
   // Real Data State
   const [transactions, setTransactions] = useState<any[]>([]);
@@ -92,14 +92,23 @@ const App = () => {
   }, [theme]);
 
   useEffect(() => {
+    const startTime = Date.now();
+    const minDisplayTime = 3000; // 3 segundos mínimo
+
     const checkSession = async () => {
       const { data: { session } } = await supabase.auth.getSession();
       setSession(session);
       if (session?.user) {
         await fetchProfile(session.user);
-      } else {
-        setIsLoadingUser(false);
       }
+
+      // Garantir que o preloader seja exibido por pelo menos 3 segundos
+      const elapsedTime = Date.now() - startTime;
+      const remainingTime = Math.max(0, minDisplayTime - elapsedTime);
+
+      setTimeout(() => {
+        setIsInitialLoad(false);
+      }, remainingTime);
     };
     checkSession();
 
@@ -108,7 +117,6 @@ const App = () => {
       if (session?.user) {
         fetchProfile(session.user);
       } else {
-        setIsLoadingUser(false);
         setUser(null);
       }
     });
@@ -178,13 +186,34 @@ const App = () => {
   };
 
   const toggleDashboardBlock = async () => {
-    if (!effectiveUser?.id || !user?.role?.includes('admin')) return;
-    const newStatus = !effectiveUser.is_dashboard_blocked;
-    const { error } = await supabase.from('users').update({ is_dashboard_blocked: newStatus }).eq('id', effectiveUser.id);
-    if (!error) {
-      if (monitoringUser) setMonitoringUser({ ...monitoringUser, is_dashboard_blocked: newStatus });
-      else setUser({ ...user, is_dashboard_blocked: newStatus });
+    if (!effectiveUser?.id || !user?.role?.includes('admin')) {
+      console.log('Bloqueio negado: usuário não autorizado ou não é admin');
+      return;
     }
+
+    console.log('Toggling dashboard block for user:', effectiveUser.id);
+    console.log('Current status:', effectiveUser.is_dashboard_blocked);
+
+    const newStatus = !effectiveUser.is_dashboard_blocked;
+    console.log('New status will be:', newStatus);
+
+    const { error } = await supabase.from('users').update({ is_dashboard_blocked: newStatus }).eq('id', effectiveUser.id);
+
+    if (error) {
+      console.error('Error toggling dashboard block:', error);
+      alert('Erro ao atualizar bloqueio: ' + error.message);
+      return;
+    }
+
+    console.log('Successfully updated database. Updating local state...');
+
+    if (monitoringUser) {
+      setMonitoringUser({ ...monitoringUser, is_dashboard_blocked: newStatus });
+    } else {
+      setUser({ ...user, is_dashboard_blocked: newStatus });
+    }
+
+    console.log('State updated successfully');
   };
 
   const fetchProfile = async (sessionUser: any) => {
@@ -196,13 +225,15 @@ const App = () => {
     } else {
       setUser({ id: sessionUser.id, email: emailToNormalize, role: isRootAdmin ? 'admin' : 'user', is_authorized: isRootAdmin });
     }
-    setIsLoadingUser(false);
   };
 
   const fetchTransactions = async () => {
     const start = new Date(selectedPeriod.year, selectedPeriod.month, 1).toISOString();
-    const end = new Date(selectedPeriod.year, selectedPeriod.month + 1, 0).toISOString();
-    const { data } = await supabase.from('transactions').select('*, categories(*)').eq('user_id', effectiveUser.id).gte('date', start).lte('date', end);
+    const end = new Date(selectedPeriod.year, selectedPeriod.month + 1, 0, 23, 59, 59, 999).toISOString();
+    const { data, error } = await supabase.from('transactions').select('*').eq('user_id', effectiveUser.id).gte('date', start).lte('date', end);
+    if (error) {
+      console.error("Error fetching transactions:", error);
+    }
     setTransactions(data || []);
   };
 
@@ -226,7 +257,15 @@ const App = () => {
         if (item.id === 'group_ebitda') value = summary.ebitda;
         if (item.id === 'group_ebit') value = summary.ebit;
         if (item.id === 'group_net_income') value = summary.netIncome;
+        if (item.id === 'group_net_income') value = summary.netIncome;
         if (item.id === 'group_net_revenue') value = summary.netRevenue;
+
+        // Personal Groups
+        if (item.id === 'group_inflows') value = summary.personal?.totalInflows || 0;
+        if (item.id === 'group_fixed_costs') value = summary.personal?.totalFixedCosts || 0;
+        if (item.id === 'group_variable_expenses') value = summary.personal?.totalVariableExpenses || 0;
+        if (item.id === 'group_investments') value = summary.personal?.totalInvestments || 0;
+        if (item.id === 'group_result') value = summary.personal?.personalResult || 0;
       } else {
         switch (item.id) {
           case 'sales_products': value = summary.salesProducts; break;
@@ -260,6 +299,32 @@ const App = () => {
           case 'tax_csll': value = summary.taxCsll; break;
           case 'tax_profit_income': value = summary.taxProfitIncome; break;
           case 'depreciation': value = summary.depreciation; break;
+
+          // Personal Categories
+          case 'inc_salary': value = summary.personal?.incSalary || 0; break;
+          case 'inc_freelance': value = summary.personal?.incFreelance || 0; break;
+          case 'inc_benefits': value = summary.personal?.incBenefits || 0; break;
+          case 'inc_passive': value = summary.personal?.incPassive || 0; break;
+          case 'inc_others': value = summary.personal?.incOthers || 0; break;
+
+          case 'fix_rent': value = summary.personal?.fixRent || 0; break;
+          case 'fix_utilities': value = summary.personal?.fixUtilities || 0; break;
+          case 'fix_food': value = summary.personal?.fixFood || 0; break;
+          case 'fix_transport': value = summary.personal?.fixTransport || 0; break;
+          case 'fix_health': value = summary.personal?.fixHealth || 0; break;
+          case 'fix_education': value = summary.personal?.fixEducation || 0; break;
+
+          case 'var_leisure': value = summary.personal?.varLeisure || 0; break;
+          case 'var_subscriptions': value = summary.personal?.varSubscriptions || 0; break;
+          case 'var_shopping': value = summary.personal?.varShopping || 0; break;
+          case 'var_delivery': value = summary.personal?.varDelivery || 0; break;
+          case 'var_travel': value = summary.personal?.varTravel || 0; break;
+
+          case 'inv_emergency': value = summary.personal?.invEmergency || 0; break;
+          case 'inv_investments': value = summary.personal?.invInvestments || 0; break;
+          case 'inv_savings': value = summary.personal?.invSavings || 0; break;
+          case 'inv_goals': value = summary.personal?.invGoals || 0; break;
+
           default: value = summary.categorySums[item.id] || 0;
         }
       }
@@ -269,25 +334,35 @@ const App = () => {
   };
 
   const formatCurrency = (val: number) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(val);
-  const summaryCards = [
+  const summaryCards = APP_CONFIG.dre_type === 'pessoal' ? [
+    { label: "Entradas", value: formatCurrency(summary.personal?.totalInflows || 0), rawValue: summary.personal?.totalInflows || 0, margin: "Receitas", color: "bg-blue-500 text-white", accent: "text-blue-500", icon: Wallet, data: [] },
+    { label: "Custos Fixos", value: formatCurrency(Math.abs(summary.personal?.totalFixedCosts || 0)), rawValue: Math.abs(summary.personal?.totalFixedCosts || 0), margin: `${summary.personal?.metrics.fixedCommitment}%`, color: "bg-amber-500 text-white", accent: "text-amber-500", icon: ShieldAlert, data: [] },
+    { label: "Despesas Variáveis", value: formatCurrency(Math.abs(summary.personal?.totalVariableExpenses || 0)), rawValue: Math.abs(summary.personal?.totalVariableExpenses || 0), margin: "Variável", color: "bg-red-500 text-white", accent: "text-red-500", icon: TrendingDown, data: [] },
+    { label: "Resultado (Poupança)", value: formatCurrency(summary.personal?.personalResult || 0), rawValue: summary.personal?.personalResult || 0, margin: `${summary.personal?.metrics.savingsCapacity}%`, color: "bg-emerald-500 text-white", accent: "text-emerald-500", icon: PiggyBank, data: [] }
+  ] : [
     { label: "Faturamento", value: formatCurrency(summary.grossRevenue), rawValue: summary.grossRevenue, margin: "Bruto", color: "bg-blue-500 text-white", accent: "text-blue-500", icon: DollarSign, data: [] },
     { label: "Receita Líquida", value: formatCurrency(summary.netRevenue), rawValue: summary.netRevenue, margin: "Líq.", color: "bg-emerald-500 text-white", accent: "text-emerald-500", icon: BarChart3, data: [] },
     { label: "Custos e Despesas", value: formatCurrency(Math.abs(summary.costs + summary.opExpenses)), rawValue: Math.abs(summary.costs + summary.opExpenses), margin: "Op.", color: "bg-amber-500 text-white", accent: "text-amber-500", icon: TrendingDown, data: [] },
     { label: "Lucro Líquido", value: formatCurrency(summary.netIncome), rawValue: summary.netIncome, margin: `${summary.netMargin}%`, color: "bg-slate-900 text-white", accent: "text-slate-900", icon: TrendingUp, data: [] }
   ];
 
-  // Preloader Management
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      if (!isLoadingUser) setIsPreloaderDone(true);
-    }, 2500); // Garante que o preloader seja visto por pelo menos 2.5s
-    return () => clearTimeout(timer);
-  }, [isLoadingUser]);
-
-  if (!isPreloaderDone) return <Preloader />;
+  // Show preloader only during initial load
+  if (isInitialLoad) return <Preloader />;
 
   if (!session) {
     return <AuthManager t={t} theme={theme} toggleTheme={() => setTheme(theme === 'dark' ? 'light' : 'dark')} />;
+  }
+
+  // Show loading after login while user profile is being fetched
+  if (session && !user) {
+    return (
+      <div className="min-h-screen bg-slate-50 dark:bg-slate-950 flex items-center justify-center">
+        <div className="text-center space-y-4">
+          <div className="w-16 h-16 border-4 border-blue-600/30 border-t-blue-600 rounded-full animate-spin mx-auto"></div>
+          <p className="text-slate-500 dark:text-slate-400 font-bold">Carregando seu perfil...</p>
+        </div>
+      </div>
+    );
   }
 
   if (user && !user.is_authorized && user.role !== 'admin') {
@@ -344,19 +419,25 @@ const App = () => {
                 <div className="min-h-[350px] md:min-h-[450px]">
                   <DashboardCharts
                     userId={effectiveUser?.id}
-                    grossRevenue={summary.grossRevenue}
-                    netRevenue={summary.netRevenue}
-                    costs={Math.abs(summary.costs)}
-                    opExpenses={Math.abs(summary.opExpenses)}
-                    deductions={Math.abs(summary.deductions)}
-                    taxProfit={Math.abs(summary.taxProfit)}
-                    netIncome={summary.netIncome}
-                    netMargin={summary.netMargin}
+                    isPersonal={APP_CONFIG.dre_type === 'pessoal'}
+                    grossRevenue={APP_CONFIG.dre_type === 'pessoal' ? (summary.personal?.totalInflows || 0) : summary.grossRevenue}
+                    netRevenue={APP_CONFIG.dre_type === 'pessoal' ? (summary.personal?.totalInflows || 0) : summary.netRevenue}
+                    costs={APP_CONFIG.dre_type === 'pessoal' ? Math.abs(summary.personal?.totalFixedCosts || 0) : Math.abs(summary.costs)}
+                    opExpenses={APP_CONFIG.dre_type === 'pessoal' ? Math.abs(summary.personal?.totalVariableExpenses || 0) : Math.abs(summary.opExpenses)}
+                    deductions={APP_CONFIG.dre_type === 'pessoal' ? Math.abs(summary.personal?.totalInvestments || 0) : Math.abs(summary.deductions)} // Mapping Investments to "Deductions/Other" slot in chart
+                    taxProfit={APP_CONFIG.dre_type === 'pessoal' ? 0 : Math.abs(summary.taxProfit)}
+                    netIncome={APP_CONFIG.dre_type === 'pessoal' ? (summary.personal?.personalResult || 0) : summary.netIncome}
+                    netMargin={APP_CONFIG.dre_type === 'pessoal' ? (summary.personal?.metrics.savingsCapacity || '0.0') : summary.netMargin}
                     salesProducts={summary.salesProducts}
                     services={summary.services}
                     otherIncome={summary.otherIncome}
-                    marginSeries={summary.marginSeries}
-                    costBreakdown={summary.expenseBreakdown}
+                    marginSeries={summary.marginSeries} // Note: This series uses generic categories, might need update if we want personal margin daily
+                    costBreakdown={APP_CONFIG.dre_type === 'pessoal' ? {
+                      taxes: 0,
+                      costs: Math.abs(summary.personal?.totalFixedCosts || 0),
+                      opExpenses: Math.abs(summary.personal?.totalVariableExpenses || 0),
+                      investments: Math.abs(summary.personal?.totalInvestments || 0)
+                    } : summary.expenseBreakdown}
                   />
                 </div>
               </>
@@ -390,7 +471,16 @@ const App = () => {
         )}
 
         {activeTab === 'transactions' && (
-          <Transactions user={effectiveUser} adminUser={user} selectedPeriod={selectedPeriod} isMonthClosed={isMonthClosed} onToggleClosure={toggleMonthClosure} isMonitoring={!!monitoringUser} activePreset={activePreset} />
+          <Transactions
+            user={effectiveUser}
+            adminUser={user}
+            selectedPeriod={selectedPeriod}
+            isMonthClosed={isMonthClosed}
+            onToggleClosure={toggleMonthClosure}
+            isMonitoring={!!monitoringUser}
+            activePreset={activePreset}
+            userOverrides={effectiveUser?.dre_overrides?.items}
+          />
         )}
 
         {activeTab === 'settings' && <Settings theme={theme} setTheme={setTheme} language="pt" setLanguage={() => { }} />}

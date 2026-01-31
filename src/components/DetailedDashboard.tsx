@@ -14,6 +14,7 @@ import {
 import { cn } from '../lib/utils';
 import { supabase } from '../lib/supabase';
 import { getSummaryFromTransactions, Transaction } from '../lib/calculations';
+import { APP_CONFIG } from '../lib/app_config';
 
 interface DetailedDashboardProps {
     user: any;
@@ -27,6 +28,7 @@ const months = [
 ];
 
 const DetailedDashboard: React.FC<DetailedDashboardProps> = ({ user, selectedPeriod, currentTransactions }) => {
+    const isPersonal = APP_CONFIG.dre_type === 'pessoal';
     const [isLoading, setIsLoading] = useState(true);
     const [historicalData, setHistoricalData] = useState<any[]>([]);
     const [prevPeriodData, setPrevPeriodData] = useState<any>(null);
@@ -46,7 +48,7 @@ const DetailedDashboard: React.FC<DetailedDashboardProps> = ({ user, selectedPer
             const prevYear = selectedPeriod.month === 0 ? selectedPeriod.year - 1 : selectedPeriod.year;
 
             // 2. Fetch Current Year Data for Evolution
-            const yearEnd = new Date(selectedPeriod.year, 11, 31, 23, 59, 59).toISOString();
+            const yearEnd = new Date(selectedPeriod.year, 11, 31, 23, 59, 59, 999).toISOString();
 
             // 3. Fetch Last 3 Years for Annual Comparison
             const threeYearsAgo = new Date(selectedPeriod.year - 2, 0, 1).toISOString();
@@ -63,36 +65,50 @@ const DetailedDashboard: React.FC<DetailedDashboardProps> = ({ user, selectedPer
             const transactions = (allData || []) as Transaction[];
 
             // Process Previous Month
-            const prevMonthPrefix = `${prevYear}-${String(prevMonth + 1).padStart(2, '0')}`;
-            const prevTrans = transactions.filter(t => t.date.startsWith(prevMonthPrefix));
+            const prevTrans = transactions.filter(t => {
+                const d = new Date(t.date);
+                // Adjust for timezone offset if necessary or use UTC methods depending on how data is stored.
+                // Assuming t.date is UTC ISO string but we want partial matching of local month
+                // Ideally, we should respect the stored date literal.
+                // Since t.date from supabase is full ISO, new Date(t.date) converts to local browser time.
+                // We just need to match year and month.
+                return d.getFullYear() === prevYear && d.getMonth() === prevMonth;
+            });
             setPrevPeriodData(getSummaryFromTransactions(prevTrans));
 
             // Process Monthly Evolution (Current Year)
+
             const monthlyStats = months.map((name, index) => {
-                const monthPrefix = `${selectedPeriod.year}-${String(index + 1).padStart(2, '0')}`;
-                const monthTrans = transactions.filter(t => t.date.startsWith(monthPrefix));
+                const monthTrans = transactions.filter(t => {
+                    const d = new Date(t.date);
+                    return d.getFullYear() === selectedPeriod.year && d.getMonth() === index;
+                });
                 const summary = getSummaryFromTransactions(monthTrans);
+                const isPersonal = APP_CONFIG.dre_type === 'pessoal';
                 return {
                     name,
                     index,
-                    revenue: summary.grossRevenue,
-                    costs: Math.abs(summary.costs),
-                    expenses: Math.abs(summary.opExpenses + summary.deductions + summary.taxProfit),
-                    profit: summary.netIncome,
-                    margin: parseFloat(summary.netMargin)
+                    revenue: isPersonal ? (summary.personal?.totalInflows || 0) : summary.grossRevenue,
+                    costs: isPersonal ? Math.abs(summary.personal?.totalFixedCosts || 0) : Math.abs(summary.costs),
+                    expenses: isPersonal ? Math.abs(summary.personal?.totalVariableExpenses || 0) : Math.abs(summary.opExpenses + summary.deductions + summary.taxProfit),
+                    profit: isPersonal ? (summary.personal?.personalResult || 0) : summary.netIncome,
+                    margin: isPersonal ? parseFloat(summary.personal?.metrics.savingsCapacity || '0') : parseFloat(summary.netMargin)
                 };
             });
             setHistoricalData(monthlyStats);
 
             // Process Yearly Comparison
             const yearlyStats = [selectedPeriod.year - 2, selectedPeriod.year - 1, selectedPeriod.year].map(year => {
-                const yearPrefix = year.toString();
-                const yTrans = transactions.filter(t => t.date.startsWith(yearPrefix));
+                const yTrans = transactions.filter(t => {
+                    const d = new Date(t.date);
+                    return d.getFullYear() === year;
+                });
                 const summary = getSummaryFromTransactions(yTrans);
+                const isPersonal = APP_CONFIG.dre_type === 'pessoal';
                 return {
                     year: year.toString(),
-                    revenue: summary.grossRevenue,
-                    profit: summary.netIncome
+                    revenue: isPersonal ? (summary.personal?.totalInflows || 0) : summary.grossRevenue,
+                    profit: isPersonal ? (summary.personal?.personalResult || 0) : summary.netIncome
                 };
             });
             setYearlyComparisonData(yearlyStats);
@@ -118,60 +134,84 @@ const DetailedDashboard: React.FC<DetailedDashboardProps> = ({ user, selectedPer
     // KPIs Data
     const kpis = [
         {
-            label: "Receita Total",
-            value: formatCurrency(currentSummary.grossRevenue),
-            variation: calculateVariation(currentSummary.grossRevenue, prevPeriodData?.grossRevenue || 0),
+            label: isPersonal ? "Renda Total" : "Receita Total",
+            value: formatCurrency(isPersonal ? (currentSummary.personal?.totalInflows || 0) : currentSummary.grossRevenue),
+            variation: calculateVariation(isPersonal ? (currentSummary.personal?.totalInflows || 0) : currentSummary.grossRevenue, prevPeriodData ? (isPersonal ? (prevPeriodData.personal?.totalInflows || 0) : prevPeriodData.grossRevenue) : 0),
             icon: DollarSign,
             color: "bg-blue-500"
         },
         {
-            label: "Custo Total",
-            value: formatCurrency(Math.abs(currentSummary.costs)),
-            variation: calculateVariation(Math.abs(currentSummary.costs), Math.abs(prevPeriodData?.costs || 0)),
+            label: isPersonal ? "Custos Fixos" : "Custo Total",
+            value: formatCurrency(Math.abs(isPersonal ? (currentSummary.personal?.totalFixedCosts || 0) : currentSummary.costs)),
+            variation: calculateVariation(Math.abs(isPersonal ? (currentSummary.personal?.totalFixedCosts || 0) : currentSummary.costs), Math.abs(prevPeriodData ? (isPersonal ? (prevPeriodData.personal?.totalFixedCosts || 0) : prevPeriodData.costs) : 0)),
             icon: Wallet,
             color: "bg-amber-500",
             inverse: true
         },
         {
-            label: "Despesas Totais",
-            value: formatCurrency(Math.abs(currentSummary.opExpenses + currentSummary.deductions + currentSummary.taxProfit)),
-            variation: calculateVariation(Math.abs(currentSummary.opExpenses + currentSummary.deductions + currentSummary.taxProfit), Math.abs((prevPeriodData?.opExpenses || 0) + (prevPeriodData?.deductions || 0) + (prevPeriodData?.taxProfit || 0))),
+            label: isPersonal ? "Despesas Variáveis" : "Despesas Totais",
+            value: formatCurrency(Math.abs(isPersonal ? (currentSummary.personal?.totalVariableExpenses || 0) : (currentSummary.opExpenses + currentSummary.deductions + currentSummary.taxProfit))),
+            variation: calculateVariation(Math.abs(isPersonal ? (currentSummary.personal?.totalVariableExpenses || 0) : (currentSummary.opExpenses + currentSummary.deductions + currentSummary.taxProfit)), Math.abs(prevPeriodData ? (isPersonal ? (prevPeriodData.personal?.totalVariableExpenses || 0) : ((prevPeriodData.opExpenses || 0) + (prevPeriodData.deductions || 0) + (prevPeriodData.taxProfit || 0))) : 0)),
             icon: Activity,
             color: "bg-red-500",
             inverse: true
         },
         {
-            label: "Lucro Líquido",
-            value: formatCurrency(currentSummary.netIncome),
-            variation: calculateVariation(currentSummary.netIncome, prevPeriodData?.netIncome || 0),
+            label: isPersonal ? "Poupança / Sobras" : "Lucro Líquido",
+            value: formatCurrency(isPersonal ? (currentSummary.personal?.personalResult || 0) : currentSummary.netIncome),
+            variation: calculateVariation(isPersonal ? (currentSummary.personal?.personalResult || 0) : currentSummary.netIncome, prevPeriodData ? (isPersonal ? (prevPeriodData.personal?.personalResult || 0) : prevPeriodData.netIncome) : 0),
             icon: TrendingUp,
-            color: currentSummary.netIncome >= 0 ? "bg-emerald-500" : "bg-red-500"
+            color: (isPersonal ? (currentSummary.personal?.personalResult || 0) : currentSummary.netIncome) >= 0 ? "bg-emerald-500" : "bg-red-500"
         }
     ];
 
     // DRE Visual Data
-    const dreVisualData = [
-        { label: 'Receita Bruta', value: currentSummary.grossRevenue, percent: 100, color: '#3b82f6' },
+    const ps = currentSummary.personal || {};
+
+    const dreVisualData = isPersonal ? [
+        { label: 'Renda Total', value: ps.totalInflows || 0, percent: 100, color: '#0d9488' },
+        { label: 'Custos Fixos', value: Math.abs(ps.totalFixedCosts || 0), percent: (ps.totalInflows || 0) !== 0 ? (Math.abs(ps.totalFixedCosts || 0) / (ps.totalInflows || 1)) * 100 : 0, color: '#f59e0b' },
+        { label: 'Sobras Op.', value: (ps.totalInflows || 0) - Math.abs(ps.totalFixedCosts || 0), percent: (ps.totalInflows || 0) !== 0 ? (((ps.totalInflows || 0) - Math.abs(ps.totalFixedCosts || 0)) / (ps.totalInflows || 1)) * 100 : 0, color: '#6366f1' },
+        { label: 'Despesas Var.', value: Math.abs(ps.totalVariableExpenses || 0), percent: (ps.totalInflows || 0) !== 0 ? (Math.abs(ps.totalVariableExpenses || 0) / (ps.totalInflows || 1)) * 100 : 0, color: '#ef4444' },
+        { label: 'Poupança', value: ps.personalResult || 0, percent: (ps.totalInflows || 0) !== 0 ? ((ps.personalResult || 0) / (ps.totalInflows || 1)) * 100 : 0, color: '#2dd4bf' },
+    ] : [
+        { label: 'Receita Bruta', value: currentSummary.grossRevenue, percent: 100, color: '#0d9488' },
         { label: 'Custos', value: Math.abs(currentSummary.costs), percent: currentSummary.grossRevenue !== 0 ? (Math.abs(currentSummary.costs) / currentSummary.grossRevenue) * 100 : 0, color: '#f59e0b' },
         { label: 'Lucro Bruto', value: currentSummary.grossProfit, percent: currentSummary.grossRevenue !== 0 ? (currentSummary.grossProfit / currentSummary.grossRevenue) * 100 : 0, color: '#6366f1' },
         { label: 'Despesas', value: Math.abs(currentSummary.opExpenses + currentSummary.deductions + currentSummary.taxProfit), percent: currentSummary.grossRevenue !== 0 ? (Math.abs(currentSummary.opExpenses + currentSummary.deductions + currentSummary.taxProfit) / currentSummary.grossRevenue) * 100 : 0, color: '#ef4444' },
-        { label: 'Lucro Líquido', value: currentSummary.netIncome, percent: currentSummary.grossRevenue !== 0 ? (currentSummary.netIncome / currentSummary.grossRevenue) * 100 : 0, color: '#10b981' },
+        { label: 'Lucro Líquido', value: currentSummary.netIncome, percent: currentSummary.grossRevenue !== 0 ? (currentSummary.netIncome / currentSummary.grossRevenue) * 100 : 0, color: '#2dd4bf' },
     ];
 
     // Revenue Composition (Profit vs Cost)
-    const revenueCompData = [
-        { name: 'Lucro Líquido', value: Math.max(0, currentSummary.netIncome), color: '#10b981' },
-        { name: 'Custo Total', value: Math.abs(currentSummary.costs) + Math.abs(currentSummary.opExpenses + currentSummary.deductions + currentSummary.taxProfit), color: '#3b82f6' },
+    const revenueCompData = isPersonal ? [
+        { name: 'Poupança', value: Math.max(0, ps.personalResult || 0), color: '#2dd4bf' },
+        { name: 'Gastos Totais', value: Math.abs(ps.totalFixedCosts || 0) + Math.abs(ps.totalVariableExpenses || 0), color: '#0d9488' },
+    ].filter(d => d.value > 0) : [
+        { name: 'Lucro Líquido', value: Math.max(0, currentSummary.netIncome), color: '#2dd4bf' },
+        { name: 'Custo Total', value: Math.abs(currentSummary.costs) + Math.abs(currentSummary.opExpenses + currentSummary.deductions + currentSummary.taxProfit), color: '#0d9488' },
     ].filter(d => d.value > 0);
 
     // Costs & Expenses Breakdowns
-    const costsPieData = [
+    const costsPieData = isPersonal ? [
+        { name: 'Habitação', value: Math.abs(ps.fixRent || 0), color: '#f59e0b' },
+        { name: 'Alimentação', value: Math.abs(ps.fixFood || 0), color: '#d97706' },
+        { name: 'Transporte', value: Math.abs(ps.fixTransport || 0), color: '#b45309' },
+        { name: 'Saúde', value: Math.abs(ps.fixHealth || 0), color: '#92400e' },
+        { name: 'Educação', value: Math.abs(ps.fixEducation || 0), color: '#78350f' },
+        { name: 'Utilidades', value: Math.abs(ps.fixUtilities || 0), color: '#f59e0b' },
+    ].filter(d => d.value > 0) : [
         { name: 'Suprimentos', value: Math.abs(currentSummary.costSuppliersTotal), color: '#f59e0b' },
         { name: 'Mão de Obra', value: Math.abs(currentSummary.costLabor), color: '#d97706' },
         { name: 'Depreciação', value: Math.abs(currentSummary.costDepreciationStore), color: '#b45309' },
     ].filter(d => d.value > 0);
 
-    const expensesPieData = [
+    const expensesPieData = isPersonal ? [
+        { name: 'Lazer', value: Math.abs(ps.varLeisure || 0), color: '#ef4444' },
+        { name: 'Compras', value: Math.abs(ps.varShopping || 0), color: '#dc2626' },
+        { name: 'Delivery', value: Math.abs(ps.varDelivery || 0), color: '#b91c1c' },
+        { name: 'Viagem', value: Math.abs(ps.varTravel || 0), color: '#991b1b' },
+        { name: 'Assinaturas', value: Math.abs(ps.varSubscriptions || 0), color: '#7f1d1d' },
+    ].filter(d => d.value > 0) : [
         { name: 'Instalações', value: Math.abs(currentSummary.expFacilities), color: '#ef4444' },
         { name: 'Pessoal', value: Math.abs(currentSummary.expPersonnel), color: '#dc2626' },
         { name: 'Admin', value: Math.abs(currentSummary.expAdmin), color: '#b91c1c' },
@@ -221,13 +261,17 @@ const DetailedDashboard: React.FC<DetailedDashboardProps> = ({ user, selectedPer
                 res.push({
                     type: 'success',
                     icon: TrendingUp,
-                    text: `A receita de ${currentData.name} superou a média anual em ${(((currentData.revenue / avgRevenue) - 1) * 100).toFixed(0)}%, demonstrando um forte fôlego comercial.`
+                    text: isPersonal
+                        ? `A renda de ${currentData.name} superou a média anual em ${(((currentData.revenue / avgRevenue) - 1) * 100).toFixed(0)}%, indicando um mês de abundância.`
+                        : `A receita de ${currentData.name} superou a média anual em ${(((currentData.revenue / avgRevenue) - 1) * 100).toFixed(0)}%, demonstrando um forte fôlego comercial.`
                 });
             } else if (currentData.revenue < avgRevenue * 0.9) {
                 res.push({
                     type: 'info',
                     icon: AlertCircle,
-                    text: `O faturamento de ${currentData.name} ficou abaixo da média anual. Avalie se houve sazonalidade ou necessidade de novas ações comerciais.`
+                    text: isPersonal
+                        ? `A renda de ${currentData.name} ficou abaixo da média anual. Pode ser necessário ajustar o orçamento.`
+                        : `O faturamento de ${currentData.name} ficou abaixo da média anual. Avalie se houve sazonalidade ou necessidade de novas ações comerciais.`
                 });
             }
         }
@@ -242,14 +286,18 @@ const DetailedDashboard: React.FC<DetailedDashboardProps> = ({ user, selectedPer
                 res.push({
                     type: 'warning',
                     icon: TrendingDown,
-                    text: `Atenção: A receita vem apresentando queda consecutiva há 3 meses. Recomenda-se revisar as estratégias de captação.`
+                    text: isPersonal
+                        ? `Atenção: A renda vem caindo nos últimos 3 meses.`
+                        : `Atenção: A receita vem apresentando queda consecutiva há 3 meses. Recomenda-se revisar as estratégias de captação.`
                 });
             }
             if (isCostsRising && !isRevenueFalling) {
                 res.push({
                     type: 'warning',
                     icon: AlertCircle,
-                    text: `Os custos cresceram pelo terceiro mês seguido. Fique atento para que a estrutura não comprometa a estabilidade da margem.`
+                    text: isPersonal
+                        ? `Os custos fixos subiram pelo terceiro mês seguido. Cuidado para não comprometer sua capacidade de poupança.`
+                        : `Os custos cresceram pelo terceiro mês seguido. Fique atento para que a estrutura não comprometa a estabilidade da margem.`
                 });
             }
         }
@@ -260,13 +308,17 @@ const DetailedDashboard: React.FC<DetailedDashboardProps> = ({ user, selectedPer
             res.push({
                 type: 'success',
                 icon: ThumbsUp,
-                text: `Com uma margem líquida de ${currentData.margin.toFixed(1)}%, sua operação demonstrou uma saúde financeira robusta neste mês de ${currentData.name}.`
+                text: isPersonal
+                    ? `Com uma taxa de poupança de ${currentData.margin.toFixed(1)}%, você teve um excelente controle financeiro em ${currentData.name}.`
+                    : `Com uma margem líquida de ${currentData.margin.toFixed(1)}%, sua operação demonstrou uma saúde financeira robusta neste mês de ${currentData.name}.`
             });
         } else if (currentData.margin < 5 && currentData.revenue > 0) {
             res.push({
                 type: 'warning',
                 icon: AlertCircle,
-                text: `A margem de ${currentData.margin.toFixed(1)}% está em nível crítico. Revise custos e despesas fixas para proteger a rentabilidade.`
+                text: isPersonal
+                    ? `Sua taxa de poupança está em ${currentData.margin.toFixed(1)}% (nível crítico). Cuidado com gastos supérfluos.`
+                    : `A margem de ${currentData.margin.toFixed(1)}% está em nível crítico. Revise custos e despesas fixas para proteger a rentabilidade.`
             });
         }
 
@@ -274,7 +326,9 @@ const DetailedDashboard: React.FC<DetailedDashboardProps> = ({ user, selectedPer
             res.push({
                 type: 'warning',
                 icon: Info,
-                text: `A margem deste mês ficou significativamente abaixo da média do ano, indicando pressão por custos ou despesas variáveis.`
+                text: isPersonal
+                    ? `Sua capacidade de poupança neste mês foi menor que a média anual.`
+                    : `A margem deste mês ficou significativamente abaixo da média do ano, indicando pressão por custos ou despesas variáveis.`
             });
         }
 
@@ -336,7 +390,7 @@ const DetailedDashboard: React.FC<DetailedDashboardProps> = ({ user, selectedPer
                 <div className="bg-white dark:bg-slate-900 p-3 sm:p-8 rounded-2xl sm:rounded-[2.5rem] border border-slate-200 dark:border-slate-800 shadow-sm">
                     <h3 className="text-[10px] sm:text-lg font-black text-slate-900 dark:text-white mb-4 sm:mb-6 uppercase tracking-tight flex items-center gap-2 sm:gap-3">
                         <BarChart3 className="text-blue-500 w-3 h-3 sm:w-6 sm:h-6" />
-                        DRE Visual
+                        {isPersonal ? 'Fluxo Financeiro' : 'DRE Visual'}
                     </h3>
                     <div className="space-y-3 sm:space-y-6">
                         {dreVisualData.map((item, idx) => (
@@ -363,9 +417,9 @@ const DetailedDashboard: React.FC<DetailedDashboardProps> = ({ user, selectedPer
                 <div className="bg-white dark:bg-slate-900 p-3 sm:p-8 rounded-2xl sm:rounded-[2.5rem] border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col">
                     <h3 className="text-[10px] sm:text-lg font-black text-slate-900 dark:text-white mb-1 sm:mb-2 uppercase tracking-tight flex items-center gap-2 sm:gap-3">
                         <PieIcon className="text-emerald-500 w-3 h-3 sm:w-6 sm:h-6" />
-                        Receita
+                        {isPersonal ? 'Renda' : 'Receita'}
                     </h3>
-                    <p className="text-[7px] sm:text-xs text-slate-500 font-bold uppercase tracking-tighter sm:tracking-widest mb-2 sm:mb-6 hidden sm:block">Distribuição por Alocação</p>
+                    <p className="text-[7px] sm:text-xs text-slate-500 font-bold uppercase tracking-tighter sm:tracking-widest mb-2 sm:mb-6 hidden sm:block">Distribuição Econômica</p>
                     <div className="flex-1 flex flex-col items-center justify-center">
                         <div className="w-full h-[120px] sm:h-[180px]">
                             <ResponsiveContainer width="100%" height="100%">
@@ -412,7 +466,9 @@ const DetailedDashboard: React.FC<DetailedDashboardProps> = ({ user, selectedPer
             {/* 4. COMPOSIÇÃO DE CUSTOS E DESPESAS */}
             <div className="grid grid-cols-2 gap-3 lg:gap-8">
                 <div className="bg-white dark:bg-slate-900 p-2 sm:p-8 rounded-2xl sm:rounded-[2.5rem] border border-slate-200 dark:border-slate-800 shadow-sm text-center min-h-[160px] sm:min-h-0">
-                    <h3 className="text-[7px] sm:text-sm font-black text-slate-400 uppercase tracking-tighter sm:tracking-widest mb-1 sm:mb-8 truncate lowercase first-letter:uppercase text-center">Custos</h3>
+                    <h3 className="text-[7px] sm:text-sm font-black text-slate-400 uppercase tracking-tighter sm:tracking-widest mb-1 sm:mb-8 truncate lowercase first-letter:uppercase text-center">
+                        {isPersonal ? 'Custos Fixos' : 'Custos'}
+                    </h3>
                     <div className="h-[200px] sm:h-[180px]">
                         <ResponsiveContainer width="100%" height="100%">
                             <PieChart>
@@ -450,7 +506,9 @@ const DetailedDashboard: React.FC<DetailedDashboardProps> = ({ user, selectedPer
                 </div>
 
                 <div className="bg-white dark:bg-slate-900 p-2 sm:p-8 rounded-2xl sm:rounded-[2.5rem] border border-slate-200 dark:border-slate-800 shadow-sm text-center min-h-[160px] sm:min-h-0">
-                    <h3 className="text-[7px] sm:text-sm font-black text-slate-400 uppercase tracking-tighter sm:tracking-widest mb-1 sm:mb-8 truncate lowercase first-letter:uppercase text-center">Despesas</h3>
+                    <h3 className="text-[7px] sm:text-sm font-black text-slate-400 uppercase tracking-tighter sm:tracking-widest mb-1 sm:mb-8 truncate lowercase first-letter:uppercase text-center">
+                        {isPersonal ? 'Despesas Variáveis' : 'Despesas'}
+                    </h3>
                     <div className="h-[200px] sm:h-[180px]">
                         <ResponsiveContainer width="100%" height="100%">
                             <PieChart>
@@ -492,7 +550,9 @@ const DetailedDashboard: React.FC<DetailedDashboardProps> = ({ user, selectedPer
             <div className="bg-white dark:bg-slate-900 p-4 sm:p-8 rounded-2xl sm:rounded-[2.5rem] border border-slate-200 dark:border-slate-800 shadow-sm">
                 <div className="flex justify-between items-center mb-4 sm:mb-10">
                     <div>
-                        <h3 className="text-sm sm:text-xl font-black text-slate-900 dark:text-white tracking-tight uppercase">Evolução de Performance</h3>
+                        <h3 className="text-sm sm:text-xl font-black text-slate-900 dark:text-white tracking-tight uppercase">
+                            {isPersonal ? 'Evolução Financeira' : 'Evolução de Performance'}
+                        </h3>
                         <p className="text-[8px] sm:text-xs text-slate-500 font-bold uppercase tracking-widest mt-1">Análise mensal acumulada do ano: {selectedPeriod.year}</p>
                     </div>
                 </div>
@@ -501,17 +561,17 @@ const DetailedDashboard: React.FC<DetailedDashboardProps> = ({ user, selectedPer
                         <AreaChart data={historicalData} margin={{ top: 10, right: 10, left: 10, bottom: 25 }}>
                             <defs>
                                 <linearGradient id="colorRev" x1="0" y1="0" x2="0" y2="1">
-                                    <stop offset="5%" stopColor="#3b82f6" stopOpacity={0.1} />
-                                    <stop offset="95%" stopColor="#3b82f6" stopOpacity={0} />
+                                    <stop offset="5%" stopColor="#0d9488" stopOpacity={0.1} />
+                                    <stop offset="95%" stopColor="#0d9488" stopOpacity={0} />
                                 </linearGradient>
                                 <linearGradient id="colorProfit" x1="0" y1="0" x2="0" y2="1">
-                                    <stop offset="5%" stopColor="#10b981" stopOpacity={0.2} />
-                                    <stop offset="95%" stopColor="#10b981" stopOpacity={0} />
+                                    <stop offset="5%" stopColor="#2dd4bf" stopOpacity={0.2} />
+                                    <stop offset="95%" stopColor="#2dd4bf" stopOpacity={0} />
                                 </linearGradient>
                             </defs>
-                            <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e2e8f0" className="opacity-40" />
-                            <XAxis dataKey="name" axisLine={false} tickLine={false} tick={{ fontSize: typeof window !== 'undefined' && window.innerWidth < 640 ? 8 : 12, fontWeight: 700, fill: '#94a3b8' }} dy={typeof window !== 'undefined' && window.innerWidth < 640 ? 5 : 15} />
-                            <YAxis axisLine={false} tickLine={false} tick={{ fontSize: typeof window !== 'undefined' && window.innerWidth < 640 ? 7 : 10, fontWeight: 700, fill: '#94a3b8' }} tickFormatter={(val) => `R$ ${val / 1000}k`} />
+                            <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e7e5e4" className="opacity-40" />
+                            <XAxis dataKey="name" axisLine={false} tickLine={false} tick={{ fontSize: typeof window !== 'undefined' && window.innerWidth < 640 ? 8 : 12, fontWeight: 700, fill: '#a8a29e' }} dy={typeof window !== 'undefined' && window.innerWidth < 640 ? 5 : 15} />
+                            <YAxis axisLine={false} tickLine={false} tick={{ fontSize: typeof window !== 'undefined' && window.innerWidth < 640 ? 7 : 10, fontWeight: 700, fill: '#a8a29e' }} tickFormatter={(val) => `R$ ${val / 1000}k`} />
                             <Tooltip
                                 contentStyle={{ borderRadius: '16px', border: 'none', boxShadow: '0 10px 15px -3px rgb(0 0 0 / 0.1)' }}
                                 formatter={(val: any) => [formatCurrency(val || 0), '']}
@@ -527,8 +587,8 @@ const DetailedDashboard: React.FC<DetailedDashboardProps> = ({ user, selectedPer
                                     paddingTop: typeof window !== 'undefined' && window.innerWidth < 640 ? '5px' : '0px'
                                 }}
                             />
-                            <Area type="monotone" name="Receita" dataKey="revenue" stroke="#3b82f6" strokeWidth={typeof window !== 'undefined' && window.innerWidth < 640 ? 2 : 3} fillOpacity={1} fill="url(#colorRev)" />
-                            <Area type="monotone" name="Lucro Líquido" dataKey="profit" stroke="#10b981" strokeWidth={typeof window !== 'undefined' && window.innerWidth < 640 ? 2 : 3} fillOpacity={1} fill="url(#colorProfit)" />
+                            <Area type="monotone" name="Receita" dataKey="revenue" stroke="#0d9488" strokeWidth={typeof window !== 'undefined' && window.innerWidth < 640 ? 2 : 3} fillOpacity={1} fill="url(#colorRev)" />
+                            <Area type="monotone" name="Lucro Líquido" dataKey="profit" stroke="#2dd4bf" strokeWidth={typeof window !== 'undefined' && window.innerWidth < 640 ? 2 : 3} fillOpacity={1} fill="url(#colorProfit)" />
                             <Line type="monotone" name="Custos" dataKey="costs" stroke="#f59e0b" strokeWidth={typeof window !== 'undefined' && window.innerWidth < 640 ? 1 : 2} strokeDasharray="5 5" dot={false} />
                         </AreaChart>
                     </ResponsiveContainer>
@@ -646,13 +706,13 @@ const DetailedDashboard: React.FC<DetailedDashboardProps> = ({ user, selectedPer
                     <div className="h-[160px] sm:h-[250px]">
                         <ResponsiveContainer width="100%" height="100%">
                             <BarChart data={yearlyComparisonData} margin={{ top: 20, right: 30, left: 20, bottom: 5 }}>
-                                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e2e8f0" className="opacity-40" />
-                                <XAxis dataKey="year" axisLine={false} tickLine={false} tick={{ fontSize: 14, fontWeight: 900, fill: '#94a3b8' }} />
-                                <YAxis axisLine={false} tickLine={false} tick={{ fontSize: 11, fontWeight: 700, fill: '#94a3b8' }} tickFormatter={(val) => `R$ ${val / 1000}k`} />
+                                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e7e5e4" className="opacity-40" />
+                                <XAxis dataKey="year" axisLine={false} tickLine={false} tick={{ fontSize: 14, fontWeight: 900, fill: '#a8a29e' }} />
+                                <YAxis axisLine={false} tickLine={false} tick={{ fontSize: 11, fontWeight: 700, fill: '#a8a29e' }} tickFormatter={(val) => `R$ ${val / 1000}k`} />
                                 <Tooltip formatter={(val: any) => [formatCurrency(val || 0), '']} />
                                 <Legend verticalAlign="top" align="right" height={36} iconType="circle" wrapperStyle={{ fontSize: '10px', fontWeight: 'bold', paddingBottom: '10px' }} />
-                                <Bar name="Faturamento" dataKey="revenue" fill="#3b82f6" radius={[6, 6, 0, 0]} barSize={40} />
-                                <Bar name="Lucro" dataKey="profit" fill="#10b981" radius={[6, 6, 0, 0]} barSize={40} />
+                                <Bar name={isPersonal ? "Renda" : "Faturamento"} dataKey="revenue" fill="#0d9488" radius={[6, 6, 0, 0]} barSize={40} />
+                                <Bar name={isPersonal ? "Poupança" : "Lucro"} dataKey="profit" fill="#2dd4bf" radius={[6, 6, 0, 0]} barSize={40} />
                             </BarChart>
                         </ResponsiveContainer>
                     </div>
@@ -677,7 +737,9 @@ const DetailedDashboard: React.FC<DetailedDashboardProps> = ({ user, selectedPer
                             </div>
 
                             <div className="p-4 bg-white/5 rounded-2xl border border-white/5">
-                                <p className="text-[10px] font-black uppercase text-amber-400 mb-1">Média de Lucro Mensal</p>
+                                <p className="text-[10px] font-black uppercase text-amber-400 mb-1">
+                                    {isPersonal ? 'Média de Poupança' : 'Média de Lucro Mensal'}
+                                </p>
                                 <div className="flex items-center gap-2">
                                     <span className="text-lg font-black">{formatCurrency(avgProfit)}</span>
                                 </div>
@@ -691,12 +753,12 @@ const DetailedDashboard: React.FC<DetailedDashboardProps> = ({ user, selectedPer
             <div className="bg-white dark:bg-slate-900 p-4 sm:p-8 rounded-2xl sm:rounded-[2.5rem] border border-slate-200 dark:border-slate-800 shadow-sm">
                 <h3 className="text-sm sm:text-lg font-black text-slate-900 dark:text-white mb-4 sm:mb-10 uppercase tracking-tight flex items-center gap-2 sm:gap-3">
                     <Target className="text-indigo-500 w-4 h-4 sm:w-6 sm:h-6" />
-                    Eficiência e Margens
+                    {isPersonal ? 'Qualidade da Poupança' : 'Eficiência e Margens'}
                 </h3>
                 <div className="h-[180px] sm:h-[300px]">
                     <ResponsiveContainer width="100%" height="100%">
                         <ComposedChart data={efficiencyData} margin={{ top: 10, right: 10, left: 10, bottom: 30 }}>
-                            <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e2e8f0" className="opacity-40" />
+                            <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e7e5e4" className="opacity-40" />
                             <XAxis dataKey="name" axisLine={false} tickLine={false} tick={{ fontSize: 11, fontWeight: 700 }} />
                             <YAxis axisLine={false} tickLine={false} tick={{ fontSize: 11, fontWeight: 700 }} tickFormatter={(val) => `${val.toFixed(0)}%`} />
                             <Tooltip
@@ -714,10 +776,10 @@ const DetailedDashboard: React.FC<DetailedDashboardProps> = ({ user, selectedPer
                                     paddingTop: typeof window !== 'undefined' && window.innerWidth < 640 ? '10px' : '20px'
                                 }}
                             />
-                            <Bar name="Peso Custos (%)" dataKey="costRatio" fill="#94a3b8" radius={[4, 4, 0, 0]} barSize={20} opacity={0.3} />
-                            <Bar name="Peso Despesas (%)" dataKey="expenseRatio" fill="#ef4444" radius={[4, 4, 0, 0]} barSize={20} opacity={0.3} />
-                            <Line type="monotone" name="M. Líquida (%)" dataKey="netMargin" stroke="#10b981" strokeWidth={typeof window !== 'undefined' && window.innerWidth < 640 ? 2 : 4} dot={{ r: typeof window !== 'undefined' && window.innerWidth < 640 ? 2 : 4, fill: '#10b981' }} />
-                            <Line type="monotone" name="M. Bruta (%)" dataKey="grossMargin" stroke="#3b82f6" strokeWidth={typeof window !== 'undefined' && window.innerWidth < 640 ? 1 : 2} dot={{ r: typeof window !== 'undefined' && window.innerWidth < 640 ? 2 : 4, fill: '#3b82f6' }} />
+                            <Bar name={isPersonal ? "Peso Fixos (%)" : "Peso Custos (%)"} dataKey="costRatio" fill="#a8a29e" radius={[4, 4, 0, 0]} barSize={20} opacity={0.3} />
+                            <Bar name={isPersonal ? "Peso Var. (%)" : "Peso Despesas (%)"} dataKey="expenseRatio" fill="#ef4444" radius={[4, 4, 0, 0]} barSize={20} opacity={0.3} />
+                            <Line type="monotone" name={isPersonal ? "Poupança (%)" : "M. Líquida (%)"} dataKey="netMargin" stroke="#2dd4bf" strokeWidth={typeof window !== 'undefined' && window.innerWidth < 640 ? 2 : 4} dot={{ r: typeof window !== 'undefined' && window.innerWidth < 640 ? 2 : 4, fill: '#2dd4bf' }} />
+                            <Line type="monotone" name={isPersonal ? "Margem Disp. (%)" : "M. Bruta (%)"} dataKey="grossMargin" stroke="#0d9488" strokeWidth={typeof window !== 'undefined' && window.innerWidth < 640 ? 1 : 2} dot={{ r: typeof window !== 'undefined' && window.innerWidth < 640 ? 2 : 4, fill: '#0d9488' }} />
                         </ComposedChart>
                     </ResponsiveContainer>
                 </div>
@@ -727,69 +789,96 @@ const DetailedDashboard: React.FC<DetailedDashboardProps> = ({ user, selectedPer
             <div className="bg-white dark:bg-slate-900 p-4 sm:p-8 rounded-2xl sm:rounded-[2.5rem] border border-slate-200 dark:border-slate-800 shadow-sm">
                 <h3 className="text-sm sm:text-xl font-black text-slate-900 dark:text-white mb-4 sm:mb-8 uppercase tracking-tight flex items-center gap-2 sm:gap-3">
                     <Target className="text-indigo-500 w-4 h-4 sm:w-6 sm:h-6" />
-                    Eficiência Real (por R$ 1,00 faturado)
+                    {isPersonal ? 'Destino Real (por R$ 1,00)' : 'Eficiência Real (por R$ 1,00 faturado)'}
                 </h3>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 sm:gap-8">
-                    {[
-                        {
-                            label: 'Lucro Real',
-                            value: currentSummary.grossRevenue !== 0 ? currentSummary.netIncome / currentSummary.grossRevenue : 0,
-                            color: 'emerald',
-                            icon: TrendingUp,
-                            desc: 'O que sobra limpo'
-                        },
-                        {
-                            label: 'Custo Real',
-                            value: currentSummary.grossRevenue !== 0 ? Math.abs(currentSummary.costs) / currentSummary.grossRevenue : 0,
-                            color: 'amber',
-                            icon: Wallet,
-                            desc: 'O que o produto consome'
-                        },
-                        {
-                            label: 'Despesa Real',
-                            value: currentSummary.grossRevenue !== 0 ? Math.abs(currentSummary.opExpenses + currentSummary.deductions + currentSummary.taxProfit) / currentSummary.grossRevenue : 0,
-                            color: 'red',
-                            icon: Activity,
-                            desc: 'O que a estrutura consome'
-                        },
-                    ].map((item, idx) => (
-                        <div key={idx} className="relative p-6 sm:p-8 rounded-[2rem] bg-slate-50 dark:bg-slate-800/50 border border-slate-100 dark:border-slate-800 overflow-hidden group transition-all hover:shadow-lg">
-                            <div className="flex justify-between items-start mb-6">
-                                <div className={cn(
-                                    "p-3 rounded-2xl text-white shadow-lg",
-                                    item.color === 'emerald' ? 'bg-emerald-500' :
-                                        item.color === 'amber' ? 'bg-amber-500' : 'bg-red-500'
-                                )}>
-                                    <item.icon size={typeof window !== 'undefined' && window.innerWidth < 640 ? 16 : 24} />
-                                </div>
-                                <div className="text-right">
-                                    <span className="text-[10px] font-black uppercase tracking-widest text-slate-400 block mb-1">{item.label}</span>
-                                    <span className="text-[8px] font-bold text-slate-500 uppercase">{item.desc}</span>
-                                </div>
-                            </div>
+                    {(() => {
+                        const baseRevenue = isPersonal ? (currentSummary.personal?.totalInflows || 0) : currentSummary.grossRevenue;
 
-                            <div className="flex items-baseline gap-1 mb-4">
-                                <span className="text-sm font-black text-slate-400">R$</span>
-                                <h4 className="text-2xl sm:text-4xl font-black text-slate-900 dark:text-white tracking-tighter">
-                                    {item.value.toFixed(2)}
-                                </h4>
-                            </div>
+                        let costValue = 0;
+                        let expenseValue = 0;
+                        let profitValue = 0;
 
-                            <div className="space-y-2">
-                                <div className="h-2 w-full bg-slate-200 dark:bg-slate-700 rounded-full overflow-hidden">
-                                    <div
-                                        className={cn(
-                                            "h-full rounded-full transition-all duration-1000 ease-out",
-                                            item.color === 'emerald' ? 'bg-emerald-500' :
-                                                item.color === 'amber' ? 'bg-amber-500' : 'bg-red-500'
-                                        )}
-                                        style={{ width: `${Math.min(100, item.value * 100)}%` }}
-                                    ></div>
+                        if (baseRevenue !== 0) {
+                            if (isPersonal) {
+                                costValue = Math.abs(currentSummary.personal?.totalFixedCosts || 0) / baseRevenue;
+                                expenseValue = Math.abs(currentSummary.personal?.totalVariableExpenses || 0) / baseRevenue;
+                            } else {
+                                costValue = Math.abs(currentSummary.costs) / baseRevenue;
+                                expenseValue = Math.abs(currentSummary.opExpenses + currentSummary.deductions + currentSummary.taxProfit) / baseRevenue;
+                            }
+
+                            // Round cost and expense to 2 decimals
+                            const costRounded = Math.round(costValue * 100) / 100;
+                            const expenseRounded = Math.round(expenseValue * 100) / 100;
+
+                            // Calculate profit as exact residual to ensure sum = 1.00
+                            costValue = costRounded;
+                            expenseValue = expenseRounded;
+                            profitValue = 1 - costRounded - expenseRounded;
+                        }
+
+                        return [
+                            {
+                                label: isPersonal ? 'Sobras (Poupança)' : 'Lucro Real',
+                                value: profitValue,
+                                color: 'emerald',
+                                icon: TrendingUp,
+                                desc: isPersonal ? 'Para o Futuro' : 'O que sobra limpo'
+                            },
+                            {
+                                label: isPersonal ? 'Custo Fixo Real' : 'Custo Real',
+                                value: costValue,
+                                color: 'amber',
+                                icon: Wallet,
+                                desc: isPersonal ? 'Compromisso Mensal' : 'O que o produto consome'
+                            },
+                            {
+                                label: isPersonal ? 'Despesa Var. Real' : 'Despesa Real',
+                                value: expenseValue,
+                                color: 'red',
+                                icon: Activity,
+                                desc: isPersonal ? 'Estilo de Vida' : 'O que a estrutura consome'
+                            },
+                        ].map((item, idx) => (
+                            <div key={idx} className="relative p-6 sm:p-8 rounded-[2rem] bg-slate-50 dark:bg-slate-800/50 border border-slate-100 dark:border-slate-800 overflow-hidden group transition-all hover:shadow-lg">
+                                <div className="flex justify-between items-start mb-6">
+                                    <div className={cn(
+                                        "p-3 rounded-2xl text-white shadow-lg",
+                                        item.color === 'emerald' ? 'bg-emerald-500' :
+                                            item.color === 'amber' ? 'bg-amber-500' : 'bg-red-500'
+                                    )}>
+                                        <item.icon size={typeof window !== 'undefined' && window.innerWidth < 640 ? 16 : 24} />
+                                    </div>
+                                    <div className="text-right">
+                                        <span className="text-[10px] font-black uppercase tracking-widest text-slate-400 block mb-1">{item.label}</span>
+                                        <span className="text-[8px] font-bold text-slate-500 uppercase">{item.desc}</span>
+                                    </div>
                                 </div>
-                                <p className="text-[9px] text-slate-500 font-black uppercase tracking-widest text-center">a cada R$ 1,00 faturado</p>
+
+                                <div className="flex items-baseline gap-1 mb-4">
+                                    <span className="text-sm font-black text-slate-400">R$</span>
+                                    <h4 className="text-2xl sm:text-4xl font-black text-slate-900 dark:text-white tracking-tighter">
+                                        {item.value.toFixed(2)}
+                                    </h4>
+                                </div>
+
+                                <div className="space-y-2">
+                                    <div className="h-2 w-full bg-slate-200 dark:bg-slate-700 rounded-full overflow-hidden">
+                                        <div
+                                            className={cn(
+                                                "h-full rounded-full transition-all duration-1000 ease-out",
+                                                item.color === 'emerald' ? 'bg-emerald-500' :
+                                                    item.color === 'amber' ? 'bg-amber-500' : 'bg-red-500'
+                                            )}
+                                            style={{ width: `${Math.min(100, item.value * 100)}%` }}
+                                        ></div>
+                                    </div>
+                                    <p className="text-[9px] text-slate-500 font-black uppercase tracking-widest text-center">a cada R$ 1,00 {isPersonal ? 'ganho' : 'faturado'}</p>
+                                </div>
                             </div>
-                        </div>
-                    ))}
+                        ));
+                    })()}
                 </div>
             </div>
         </div>

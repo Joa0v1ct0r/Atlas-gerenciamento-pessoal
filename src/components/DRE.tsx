@@ -5,7 +5,8 @@ import {
 } from 'lucide-react';
 import * as XLSX from 'xlsx';
 import { cn } from '../lib/utils';
-import { DREPreset, DREConfigItem, BASE_DRE_STRUCTURE, getDREStructure } from '../lib/dre_structure';
+import { DREPreset, DREConfigItem, getDREStructure } from '../lib/dre_structure';
+import { APP_CONFIG } from '../lib/app_config';
 
 interface DREItem {
     id: string;
@@ -47,23 +48,20 @@ const DRERow: React.FC<{
     const [isOpen, setIsOpen] = useState(true);
     const hasChildren = item.children && item.children.length > 0;
 
-    const currentConfig = config?.[item.id] || BASE_DRE_STRUCTURE.find(b => b.id === item.id) || { label: item.label, visible: true };
-    const isVisible = currentConfig.visible !== false;
-
     const formatter = new Intl.NumberFormat('pt-BR', {
         style: 'currency',
         currency: 'BRL',
     });
 
     return (
-        <div className={cn(!isVisible && !isEditing && "hidden")}>
+        <div className={cn(!item.visible && !isEditing && "hidden")}>
             <div className="relative">
                 <div
                     className={cn(
                         "flex flex-col md:flex-row md:items-center justify-between py-2 md:py-4 px-3 md:px-6 hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors cursor-pointer group select-none gap-1 md:gap-0",
                         item.highlight && "bg-slate-100/50 dark:bg-slate-900/50 border-y border-slate-200 dark:border-slate-800 font-black",
                         depth > 0 && "text-xs md:text-sm",
-                        !isVisible && "opacity-40 grayscale bg-slate-100 dark:bg-slate-900"
+                        !item.visible && isEditing && "opacity-30 grayscale bg-slate-100/50 dark:bg-slate-900/20 border-dashed border border-slate-300 dark:border-slate-700"
                     )}
                     onClick={(e) => {
                         if ((e.target as HTMLElement).closest('.action-btn')) return;
@@ -87,7 +85,7 @@ const DRERow: React.FC<{
                             <input
                                 type="text"
                                 className="action-btn bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded px-2 py-0.5 text-xs md:text-sm font-bold w-full max-w-xs focus:ring-2 focus:ring-blue-500 outline-none"
-                                value={currentConfig.label}
+                                value={item.label}
                                 onChange={(e) => onUpdateItem?.(item.id, { label: e.target.value })}
                                 onClick={e => e.stopPropagation()}
                             />
@@ -96,7 +94,7 @@ const DRERow: React.FC<{
                                 "text-slate-700 dark:text-slate-300 flex items-center gap-1 md:gap-2 text-xs md:text-sm truncate",
                                 item.highlight && "text-slate-900 dark:text-white"
                             )}>
-                                {currentConfig.label}
+                                {item.label}
                             </span>
                         )}
 
@@ -117,17 +115,17 @@ const DRERow: React.FC<{
                                 <button
                                     onClick={(e) => {
                                         e.stopPropagation();
-                                        onUpdateItem?.(item.id, { visible: !isVisible });
+                                        onUpdateItem?.(item.id, { visible: !item.visible });
                                     }}
                                     className="action-btn p-1.5 rounded-lg hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-400"
                                 >
-                                    {isVisible ? <Eye size={14} className="text-blue-500" /> : <EyeOff size={14} />}
+                                    {item.visible ? <Eye size={14} className="text-blue-500" /> : <EyeOff size={14} />}
                                 </button>
                                 {item.parentId && (
                                     <button
                                         onClick={(e) => {
                                             e.stopPropagation();
-                                            if (confirm(`Tem certeza que deseja remover "${currentConfig.label}"?`)) {
+                                            if (confirm(`Tem certeza que deseja remover "${item.label}"?`)) {
                                                 onDeleteItem?.(item.id);
                                             }
                                         }}
@@ -249,7 +247,7 @@ const DRE: React.FC<DREProps> = ({
 
         const exportDate = new Date().toLocaleString('pt-BR');
         const headerInfo = [
-            ["ATLAS DRE - RELATÓRIO ANALÍTICO"],
+            [APP_CONFIG.dre_type === 'pessoal' ? "ATLAS - FLUXO FINANCEIRO PESSOAL" : "ATLAS DRE - RELATÓRIO ANALÍTICO"],
             ["Exportado em:", exportDate],
             ["Usuário:", userName || "Usuário do Sistema"],
             ["Preset:", activePreset?.name || "Padrão"],
@@ -330,7 +328,7 @@ const DRE: React.FC<DREProps> = ({
                         <h3 className="text-lg md:text-xl font-black text-slate-900 dark:text-white tracking-tight">
                             {isEditing
                                 ? (isMonitoring ? `Editando DRE de: ${userName}` : `Editando Preset: ${activePreset?.name}`)
-                                : 'DRE Analítica'}
+                                : (APP_CONFIG.dre_type === 'pessoal' ? 'Fluxo Analítico' : 'DRE Analítica')}
                         </h3>
                         <p className="text-xs text-slate-500 font-bold uppercase tracking-widest mt-1">
                             {isMonitoring ? 'Personalização de Usuário' : (activePreset?.name || 'Estrutura Padrão')}

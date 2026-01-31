@@ -92,6 +92,56 @@ export const getSummaryFromTransactions = (transactions: Transaction[]) => {
         categorySums[t.category] += (t.type === 'expense' ? -t.amount : t.amount);
     });
 
+    // --- PERSONAL FINANCE CALCULATIONS ---
+    const incSalary = calculateTotal(['inc_salary']);
+    const incFreelance = calculateTotal(['inc_freelance']);
+    const incBenefits = calculateTotal(['inc_benefits']);
+    const incPassive = calculateTotal(['inc_passive']);
+    const incOthers = calculateTotal(['inc_others']);
+
+    const totalInflows = incSalary + incFreelance + incBenefits + incPassive + incOthers;
+
+    const fixRent = calculateTotal(['fix_rent']);
+    const fixUtilities = calculateTotal(['fix_utilities']);
+    const fixFood = calculateTotal(['fix_food']);
+    const fixTransport = calculateTotal(['fix_transport']);
+    const fixHealth = calculateTotal(['fix_health']);
+    const fixEducation = calculateTotal(['fix_education']);
+
+    const totalFixedCosts = fixRent + fixUtilities + fixFood + fixTransport + fixHealth + fixEducation;
+
+    const varLeisure = calculateTotal(['var_leisure']);
+    const varSubscriptions = calculateTotal(['var_subscriptions']);
+    const varShopping = calculateTotal(['var_shopping']);
+    const varDelivery = calculateTotal(['var_delivery']);
+    const varTravel = calculateTotal(['var_travel']);
+
+    const totalVariableExpenses = varLeisure + varSubscriptions + varShopping + varDelivery + varTravel;
+
+    const invEmergency = calculateTotal(['inv_emergency']);
+    const invInvestments = calculateTotal(['inv_investments']);
+    const invSavings = calculateTotal(['inv_savings']);
+    const invGoals = calculateTotal(['inv_goals']);
+
+    const totalInvestments = invEmergency + invInvestments + invSavings + invGoals;
+
+    const personalResult = totalInflows - Math.abs(totalFixedCosts) - Math.abs(totalVariableExpenses);
+    const personalFinalBalance = personalResult - Math.abs(totalInvestments);
+
+    // Metrics
+    const personalMargin = totalInflows !== 0 ? ((personalResult / totalInflows) * 100).toFixed(1) : '0.0';
+    const fixedCommitment = totalInflows !== 0 ? ((Math.abs(totalFixedCosts) / totalInflows) * 100).toFixed(1) : '0.0';
+    const savingsCapacity = totalInflows !== 0 ? (((personalResult + Math.abs(totalInvestments)) / totalInflows) * 100).toFixed(1) : '0.0'; // Assuming Result is what's left for savings, so (Result) is the savings? No, Result is Surplus.
+    // Actually, Result = Income - Expenses. If I save 1000, that's Result=1000. So Savings Capacity = (Result / Income). 
+    // If I explicitly put money in "Investments" category, that is also savings.
+    // So Savings Capacity = (Result_before_investments? / Income).
+    // Let's rely on personalResult (which doesn't subtract investments) as the "Savings Capacity".
+    // So (personalResult / totalInflows).
+    // Wait, personalResult = Inflow - Fixed - Variable. This IS the money available for savings/investments.
+
+    // Income Dependence (Salary / Total)
+    const incomeDependence = totalInflows !== 0 ? ((incSalary / totalInflows) * 100).toFixed(1) : '0.0';
+
     return {
         categorySums,
         grossRevenue,
@@ -169,6 +219,25 @@ export const getSummaryFromTransactions = (transactions: Transaction[]) => {
             costs: Math.abs(costs),
             opExpenses: Math.abs(opExpenses),
             investments: Math.abs(depreciation)
+        },
+        // Personal Export
+        personal: {
+            incSalary, incFreelance, incBenefits, incPassive, incOthers,
+            totalInflows,
+            fixRent, fixUtilities, fixFood, fixTransport, fixHealth, fixEducation,
+            totalFixedCosts,
+            varLeisure, varSubscriptions, varShopping, varDelivery, varTravel,
+            totalVariableExpenses,
+            invEmergency, invInvestments, invSavings, invGoals,
+            totalInvestments,
+            personalResult,
+            personalFinalBalance,
+            metrics: {
+                personalMargin,
+                fixedCommitment,
+                savingsCapacity,
+                incomeDependence
+            }
         }
     };
 };
