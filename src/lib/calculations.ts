@@ -11,7 +11,100 @@ export interface Transaction {
     payment_method?: string;
 }
 
-export const getSummaryFromTransactions = (transactions: Transaction[]) => {
+export interface Summary {
+    categorySums: Record<string, number>;
+    revenue: number;
+    grossRevenue: number;
+    netRevenue: number;
+    costs: number;
+    opExpenses: number;
+    deductions: number;
+    taxProfit: number;
+    netIncome: number;
+    netMargin: string;
+    salesProducts: number;
+    services: number;
+    otherIncome: number;
+    taxesPisCofins: number;
+    taxIcms: number;
+    taxIss: number;
+    taxSimples: number;
+    taxOthers: number;
+    taxIptu: number;
+    taxInss: number;
+    taxFgts: number;
+    taxIrpj: number;
+    taxCsll: number;
+    taxProfitIncome: number;
+    costSuppliers1: number;
+    costSuppliers2: number;
+    costSuppliers3: number;
+    costSuppliersTotal: number;
+    costOtherVar: number;
+    costLabor: number;
+    costDepreciationStore: number;
+    expRent: number;
+    expWater: number;
+    expEnergy: number;
+    expInternet: number;
+    expSalary: number;
+    expClt: number;
+    expProlabore: number;
+    expAccounting: number;
+    expSoftware: number;
+    expInsurance: number;
+    expAdminGeneral: number;
+    expFacilities: number;
+    expPersonnel: number;
+    expAdmin: number;
+    depreciation: number;
+    grossProfit: number;
+    ebitda: number;
+    ebit: number;
+    marginSeries: Array<{ day: number; margin: number }>;
+    expenseBreakdown: {
+        taxes: number;
+        costs: number;
+        opExpenses: number;
+        investments: number;
+    };
+    personal?: {
+        incSalary: number;
+        incFreelance: number;
+        incBenefits: number;
+        incPassive: number;
+        incOthers: number;
+        totalInflows: number;
+        fixRent: number;
+        fixUtilities: number;
+        fixFood: number;
+        fixTransport: number;
+        fixHealth: number;
+        fixEducation: number;
+        totalFixedCosts: number;
+        varLeisure: number;
+        varSubscriptions: number;
+        varShopping: number;
+        varDelivery: number;
+        varTravel: number;
+        totalVariableExpenses: number;
+        invEmergency: number;
+        invInvestments: number;
+        invSavings: number;
+        invGoals: number;
+        totalInvestments: number;
+        personalResult: number;
+        personalFinalBalance: number;
+        metrics: {
+            personalMargin: string;
+            fixedCommitment: string;
+            savingsCapacity: string;
+            incomeDependence: string;
+        };
+    };
+}
+
+export const getSummaryFromTransactions = (transactions: Transaction[]): Summary => {
     const calculateTotal = (categories: string[]) => {
         return transactions
             .filter(t => categories.includes(t.category))
@@ -146,6 +239,7 @@ export const getSummaryFromTransactions = (transactions: Transaction[]) => {
 
     return {
         categorySums,
+        revenue: grossRevenue, // Add revenue as alias or actual field
         grossRevenue,
         netRevenue,
         costs,

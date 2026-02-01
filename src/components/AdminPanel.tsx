@@ -15,6 +15,7 @@ import {
     Trash2,
     Eye
 } from 'lucide-react';
+import { FINANCIAL_PROFILES } from '../lib/financial_profiles';
 import { cn } from '../lib/utils';
 
 interface UserProfile {
@@ -25,6 +26,11 @@ interface UserProfile {
     is_authorized: boolean;
     created_at: string;
     dre_overrides?: any;
+    financial_profile_preset?: string;
+    ai_settings?: {
+        is_active: boolean;
+        ai_level: string;
+    };
 }
 
 interface AuthorizedEmail {
@@ -66,7 +72,17 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ onMonitor }) => {
                 .order('created_at', { ascending: false });
 
             if (error) throw error;
-            if (data) setUsers(data);
+
+            // Fetch AI settings for all users
+            const { data: aiData } = await supabase.from('atlas_ai_user_settings').select('*');
+
+            if (data) {
+                const combined = data.map(u => ({
+                    ...u,
+                    ai_settings: aiData?.find(a => a.user_id === u.id) || { is_active: true, ai_level: 'completo' }
+                }));
+                setUsers(combined);
+            }
         } catch (error: any) {
             console.error('Error fetching users:', error);
             alert('Erro ao carregar usuários: ' + (error.message || 'Erro desconhecido'));
@@ -177,6 +193,40 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ onMonitor }) => {
         }
     };
 
+    const handleUpdatePreset = async (userId: string, newPreset: string) => {
+        setActionLoading(userId + '-preset');
+        try {
+            const { error } = await supabase
+                .from('users')
+                .update({ financial_profile_preset: newPreset })
+                .eq('id', userId);
+
+            if (error) throw error;
+            fetchUsers();
+        } catch (error: any) {
+            alert(error.message || 'Erro ao alterar perfil');
+        } finally {
+            setActionLoading(null);
+        }
+    };
+
+    const handleToggleAI = async (userId: string, currentStatus: boolean) => {
+        setActionLoading(userId + '-ai');
+        try {
+            const { error } = await supabase
+                .from('atlas_ai_user_settings')
+                .upsert({ user_id: userId, is_active: !currentStatus }, { onConflict: 'user_id' });
+
+            if (error) throw error;
+            fetchUsers();
+        } catch (error: any) {
+            alert(error.message || 'Erro ao alterar IA');
+        } finally {
+            setActionLoading(null);
+        }
+    };
+
+
     const filteredUsers = users.filter(u =>
         (u.full_name || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
         (u.email || '').toLowerCase().includes(searchTerm.toLowerCase())
@@ -244,10 +294,12 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ onMonitor }) => {
                             <table className="w-full text-left">
                                 <thead>
                                     <tr className="border-b border-slate-100 dark:border-slate-800">
-                                        <th className="px-8 py-5 text-[10px] font-black uppercase tracking-widest text-slate-400">Usuário</th>
-                                        <th className="px-8 py-5 text-[10px] font-black uppercase tracking-widest text-slate-400">Cargo</th>
-                                        <th className="px-8 py-5 text-[10px] font-black uppercase tracking-widest text-slate-400">Acesso</th>
-                                        <th className="px-8 py-5 text-[10px] font-black uppercase tracking-widest text-slate-400 text-right">Ações</th>
+                                        <th className="px-4 py-5 text-[10px] font-black uppercase tracking-widest text-slate-400">Usuário</th>
+                                        <th className="px-4 py-5 text-[10px] font-black uppercase tracking-widest text-slate-400 text-center">Cargo</th>
+                                        <th className="px-4 py-5 text-[10px] font-black uppercase tracking-widest text-slate-400 text-center">Perfil</th>
+                                        <th className="px-4 py-5 text-[10px] font-black uppercase tracking-widest text-slate-400 text-center">Atlas IA</th>
+                                        <th className="px-4 py-5 text-[10px] font-black uppercase tracking-widest text-slate-400 text-center">Acesso</th>
+                                        <th className="px-4 py-5 text-[10px] font-black uppercase tracking-widest text-slate-400 text-right">Ações</th>
                                     </tr>
                                 </thead>
                                 <tbody className="divide-y divide-slate-50 dark:divide-slate-800/50">
@@ -269,7 +321,7 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ onMonitor }) => {
                                             const isRoot = u.email.toLowerCase().trim() === ROOT_ADMIN;
                                             return (
                                                 <tr key={u.id} className="group hover:bg-slate-50 dark:hover:bg-slate-800/30 transition-colors">
-                                                    <td className="px-8 py-5">
+                                                    <td className="px-2 py-5">
                                                         <div className="flex items-center gap-4">
                                                             <div className={cn(
                                                                 "w-10 h-10 rounded-full flex items-center justify-center font-black",
@@ -286,7 +338,7 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ onMonitor }) => {
                                                             </div>
                                                         </div>
                                                     </td>
-                                                    <td className="px-8 py-5">
+                                                    <td className="px-4 py-5 text-center">
                                                         <button
                                                             disabled={isRoot || actionLoading === u.id + '-role'}
                                                             onClick={() => handleToggleRole(u.id, u.role, u.email)}
@@ -301,7 +353,33 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ onMonitor }) => {
                                                             {u.role}
                                                         </button>
                                                     </td>
-                                                    <td className="px-8 py-5">
+                                                    <td className="px-4 py-5 text-center">
+                                                        <select
+                                                            disabled={isRoot || actionLoading === u.id + '-preset'}
+                                                            value={u.financial_profile_preset || 'clt'}
+                                                            onChange={(e) => handleUpdatePreset(u.id, e.target.value)}
+                                                            className="bg-slate-50 dark:bg-slate-800 border-none text-[10px] font-black uppercase tracking-widest rounded-lg px-2 py-1 outline-none focus:ring-2 focus:ring-blue-500/20 transition-all cursor-pointer"
+                                                        >
+                                                            {FINANCIAL_PROFILES.map(p => (
+                                                                <option key={p.id} value={p.id}>{p.name}</option>
+                                                            ))}
+                                                        </select>
+                                                    </td>
+                                                    <td className="px-4 py-5 text-center">
+                                                        <button
+                                                            onClick={() => handleToggleAI(u.id, u.ai_settings?.is_active ?? true)}
+                                                            disabled={actionLoading === u.id + '-ai'}
+                                                            className={cn(
+                                                                "px-3 py-1.5 rounded-lg text-[9px] font-black uppercase tracking-widest transition-all w-28",
+                                                                u.ai_settings?.is_active !== false
+                                                                    ? "bg-emerald-500 text-white shadow-lg shadow-emerald-500/20"
+                                                                    : "bg-slate-100 text-slate-400 dark:bg-slate-800"
+                                                            )}
+                                                        >
+                                                            {u.ai_settings?.is_active !== false ? 'Ativado' : 'Desativado'}
+                                                        </button>
+                                                    </td>
+                                                    <td className="px-4 py-5 text-center">
                                                         <div className={cn(
                                                             "inline-flex items-center gap-2 px-3 py-1.5 rounded-lg text-[10px] font-black uppercase tracking-widest",
                                                             u.is_authorized || u.role === 'admin'
@@ -312,7 +390,7 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ onMonitor }) => {
                                                             {(u.is_authorized || u.role === 'admin') ? 'Autorizado' : 'Bloqueado'}
                                                         </div>
                                                     </td>
-                                                    <td className="px-8 py-5 text-right">
+                                                    <td className="px-4 py-5 text-right">
                                                         <div className="flex items-center justify-end gap-2">
                                                             {onMonitor && (
                                                                 <button

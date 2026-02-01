@@ -1,4 +1,5 @@
 import { APP_CONFIG } from './app_config';
+import { FINANCIAL_PROFILES } from './financial_profiles';
 
 export interface DREConfigItem {
     id: string;
@@ -126,16 +127,35 @@ export const PERSONAL_DRE_STRUCTURE: DREConfigItem[] = [
     { id: 'inv_goals', label: 'Metas Financeiras', visible: true, order: 4, parent_id: 'group_investments' }
 ];
 
-export const getDREStructure = (presetConfig?: Record<string, Partial<DREConfigItem>>) => {
+export const getDREStructure = (
+    presetConfig?: Record<string, Partial<DREConfigItem>>,
+    financialProfileId?: string
+) => {
     const activeStructure = APP_CONFIG.dre_type === 'pessoal' ? PERSONAL_DRE_STRUCTURE : BASE_DRE_STRUCTURE;
+    const profile = FINANCIAL_PROFILES.find(p => p.id === financialProfileId);
+    const hiddenByProfile = new Set(profile?.config?.hiddenCategories || []);
 
-    if (!presetConfig) return activeStructure;
+    const processItems = (baseItems: DREConfigItem[]) => {
+        return baseItems.map(baseItem => {
+            let item = { ...baseItem };
 
-    const baseItems = activeStructure.map(baseItem => {
-        const override = presetConfig[baseItem.id];
-        if (!override) return baseItem;
-        return { ...baseItem, ...override };
-    });
+            // Apply profile defaults first
+            if (hiddenByProfile.has(item.id)) {
+                item.visible = false;
+            }
+
+            // Apply specific overrides
+            if (presetConfig && presetConfig[item.id]) {
+                item = { ...item, ...presetConfig[item.id] };
+            }
+
+            return item;
+        });
+    };
+
+    const baseItems = processItems(activeStructure);
+
+    if (!presetConfig) return baseItems.sort((a, b) => a.order - b.order);
 
     const baseIds = new Set(activeStructure.map(i => i.id));
     const customItems = Object.entries(presetConfig)

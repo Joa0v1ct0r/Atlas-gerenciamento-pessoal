@@ -46,7 +46,7 @@ const PAYMENT_METHODS = [
 
 const Transactions: React.FC<TransactionsProps> = ({ user, selectedPeriod, isMonthClosed, onToggleClosure, isMonitoring, adminUser, activePreset, userOverrides }) => {
     // Build Dynamic Groups from Preset and Overrides
-    const dreStructure = getDREStructure(userOverrides || activePreset?.config?.items);
+    const dreStructure = getDREStructure(userOverrides || activePreset?.config?.items, user?.financial_profile_preset);
 
     // Get all visible leaf categories (items with parent_id)
     const allItems = dreStructure.filter(i => i.visible && i.parent_id);

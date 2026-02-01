@@ -18,8 +18,10 @@ import AdminPanel from './components/AdminPanel';
 import Sidebar from './components/Sidebar';
 import SummaryCard from './components/SummaryCard';
 import DRE from './components/DRE';
+import AtlasIA from './components/AtlasIA';
 import { getDREStructure, DREPreset, DREConfigItem } from './lib/dre_structure';
 import { APP_CONFIG } from './lib/app_config';
+import { FINANCIAL_PROFILES } from './lib/financial_profiles';
 
 // Translations
 const translations = {
@@ -29,6 +31,7 @@ const translations = {
     detailed_dashboard: "Dashboard Detalhado",
     transactions: "Lançar Dados",
     dre: APP_CONFIG.dre_type === 'pessoal' ? "Fluxo Financeiro" : "DRE",
+    atlas_ia: "Atlas IA",
     admin: "Administração",
     settings: "Configurações",
     logout: "Sair do Sistema",
@@ -247,7 +250,7 @@ const App = () => {
 
   const buildDREData = () => {
     const configToUse = drePreviewConfig || effectiveUser?.dre_overrides?.items || activePreset?.config?.items;
-    const structure = getDREStructure(configToUse);
+    const structure = getDREStructure(configToUse, effectiveUser?.financial_profile_preset);
     const mapToDREItem = (item: any): any => {
       const children = structure.filter(child => child.parent_id === item.id).map(mapToDREItem).filter(Boolean);
       let value = 0;
@@ -388,7 +391,12 @@ const App = () => {
           <div className="mb-6 flex items-center justify-between bg-blue-600 text-white p-4 rounded-2xl shadow-lg">
             <div className="flex-1">
               <p className="text-[10px] font-black uppercase tracking-widest opacity-80">Monitoração</p>
-              <h3 className="text-sm font-bold truncate">{monitoringUser.full_name}</h3>
+              <h3 className="text-sm font-bold truncate flex items-center gap-2">
+                {monitoringUser.full_name}
+                <span className="px-2 py-0.5 bg-white/20 rounded-lg text-[9px] uppercase font-black">
+                  {FINANCIAL_PROFILES.find(p => p.id === monitoringUser.financial_profile_preset)?.name || 'Padrão'}
+                </span>
+              </h3>
             </div>
             <div className="flex gap-2 shrink-0">
               <button onClick={toggleDashboardBlock} className={cn("px-4 py-2 rounded-xl text-[10px] font-black uppercase", monitoringUser.is_dashboard_blocked ? "bg-amber-500" : "bg-white/20")}>
@@ -467,6 +475,15 @@ const App = () => {
             onUpdatePreset={handleUpdatePreset}
             onPreviewChange={setDrePreviewConfig}
             isSaving={isSavingPreset}
+          />
+        )}
+
+        {activeTab === 'atlas_ia' && (
+          <AtlasIA
+            summary={summary}
+            user={effectiveUser}
+            profileId={effectiveUser?.financial_profile_preset}
+            onNavigate={setActiveTab}
           />
         )}
 
