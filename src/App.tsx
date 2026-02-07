@@ -173,18 +173,51 @@ const App = () => {
 
   const checkMonthClosure = async () => {
     if (!effectiveUser?.id) return;
-    const { data } = await supabase.from('closed_months').select('*').eq('user_id', effectiveUser.id).eq('month', selectedPeriod.month).eq('year', selectedPeriod.year);
-    setIsMonthClosed(!!data && data.length > 0);
+    try {
+      const { data, error } = await supabase
+        .from('closed_months')
+        .select('*')
+        .eq('user_id', effectiveUser.id)
+        .eq('month', selectedPeriod.month)
+        .eq('year', selectedPeriod.year);
+
+      if (error) throw error;
+      setIsMonthClosed(!!data && data.length > 0);
+    } catch (error) {
+      console.error('Error checking month closure:', error);
+    }
   };
 
   const toggleMonthClosure = async () => {
     if (!effectiveUser?.id) return;
-    if (isMonthClosed) {
-      await supabase.from('closed_months').delete().eq('user_id', effectiveUser.id).eq('month', selectedPeriod.month).eq('year', selectedPeriod.year);
-      setIsMonthClosed(false);
-    } else {
-      await supabase.from('closed_months').insert({ user_id: effectiveUser.id, month: selectedPeriod.month, year: selectedPeriod.year, closed_by: user?.full_name || user?.email });
-      setIsMonthClosed(true);
+
+    try {
+      if (isMonthClosed) {
+        const { error } = await supabase
+          .from('closed_months')
+          .delete()
+          .eq('user_id', effectiveUser.id)
+          .eq('month', selectedPeriod.month)
+          .eq('year', selectedPeriod.year);
+
+        if (error) throw error;
+        setIsMonthClosed(false);
+      } else {
+        const { error } = await supabase
+          .from('closed_months')
+          .insert({
+            user_id: effectiveUser.id,
+            month: selectedPeriod.month,
+            year: selectedPeriod.year,
+            closed_by: user?.full_name || user?.email
+          });
+
+        if (error) throw error;
+        setIsMonthClosed(true);
+      }
+    } catch (error: any) {
+      console.error('Error toggling month closure:', error);
+      alert('Erro ao alterar status do mês: ' + (error.message || 'Erro desconhecido'));
     }
   };
 

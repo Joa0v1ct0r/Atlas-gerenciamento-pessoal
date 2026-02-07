@@ -7,6 +7,7 @@ import {
 } from 'lucide-react';
 import { cn } from '../lib/utils';
 import { getDREStructure, DREPreset, DREConfigItem } from '../lib/dre_structure';
+import ImportTransactionsModal from './ImportTransactionsModal';
 
 interface Transaction {
     id: string;
@@ -41,7 +42,8 @@ const PAYMENT_METHODS = [
     { id: 'pix', label: 'Pix' },
     { id: 'cartao_credito', label: 'Cartão Crédito' },
     { id: 'cartao_debito', label: 'Cartão Débito' },
-    { id: 'cheque', label: 'Cheque' }
+    { id: 'cheque', label: 'Cheque' },
+    { id: 'outro', label: 'Outro' }
 ];
 
 const Transactions: React.FC<TransactionsProps> = ({ user, selectedPeriod, isMonthClosed, onToggleClosure, isMonitoring, adminUser, activePreset, userOverrides }) => {
@@ -101,6 +103,7 @@ const Transactions: React.FC<TransactionsProps> = ({ user, selectedPeriod, isMon
     const [transactions, setTransactions] = useState<Transaction[]>([]);
     const [isLoading, setIsLoading] = useState(true);
     const [isModalOpen, setIsModalOpen] = useState(false);
+    const [isImportModalOpen, setIsImportModalOpen] = useState(false);
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [editingId, setEditingId] = useState<string | null>(null);
 
@@ -389,35 +392,38 @@ const Transactions: React.FC<TransactionsProps> = ({ user, selectedPeriod, isMon
                         </button>
                     )}
 
-                    <button
-                        onClick={() => {
-                            if (isMonthClosed && !isMonitoring) {
-                                alert("Este mês está fechado para novos lançamentos.");
-                                return;
-                            }
-                            setEditingId(null);
-                            setFormData({
-                                description: '',
-                                amount: '',
-                                type: 'income',
-                                group: '',
-                                category: '',
-                                payment_method: '',
-                                date: getSelectedPeriodDefaultDate()
-                            });
-                            setIsModalOpen(true);
-                        }}
-                        disabled={isMonthClosed && !isMonitoring}
-                        className={cn(
-                            "flex-1 md:flex-none flex items-center justify-center gap-1.5 md:gap-2 px-4 md:px-8 py-2 md:py-3 rounded-xl font-black text-[10px] md:text-sm shadow-xl transition-all active:scale-95",
-                            isMonthClosed && !isMonitoring
-                                ? "bg-slate-100 dark:bg-slate-800 text-slate-400 cursor-not-allowed"
-                                : "bg-blue-600 hover:bg-blue-500 text-white shadow-blue-500/20"
-                        )}
-                    >
-                        <Plus size={16} className="md:w-5 md:h-5" />
-                        Lançar Dados
-                    </button>
+                    {/* Botões de Ação - Só aparecem se o mês NÃO estiver fechado ou se for monitoração */}
+                    {!(isMonthClosed && !isMonitoring) && (
+                        <>
+                            <button
+                                onClick={() => setIsImportModalOpen(true)}
+                                className="flex-1 md:flex-none flex items-center justify-center gap-1.5 md:gap-2 px-4 md:px-8 py-2 md:py-3 rounded-xl font-black text-[10px] md:text-sm border-2 border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 transition-all active:scale-95"
+                            >
+                                <FileText size={16} className="md:w-5 md:h-5" />
+                                Lançar por PDF/Extrato
+                            </button>
+
+                            <button
+                                onClick={() => {
+                                    setEditingId(null);
+                                    setFormData({
+                                        description: '',
+                                        amount: '',
+                                        type: 'income',
+                                        group: '',
+                                        category: '',
+                                        payment_method: '',
+                                        date: getSelectedPeriodDefaultDate()
+                                    });
+                                    setIsModalOpen(true);
+                                }}
+                                className="flex-1 md:flex-none flex items-center justify-center gap-1.5 md:gap-2 px-4 md:px-8 py-2 md:py-3 rounded-xl font-black text-[10px] md:text-sm shadow-xl bg-blue-600 hover:bg-blue-500 text-white shadow-blue-500/20 transition-all active:scale-95"
+                            >
+                                <Plus size={16} className="md:w-5 md:h-5" />
+                                Lançar Dados
+                            </button>
+                        </>
+                    )}
                 </div>
             </div>
 
@@ -788,6 +794,15 @@ const Transactions: React.FC<TransactionsProps> = ({ user, selectedPeriod, isMon
                     </div>
                 </div>
             )}
+
+            <ImportTransactionsModal
+                isOpen={isImportModalOpen}
+                onClose={() => setIsImportModalOpen(false)}
+                user={user}
+                selectedPeriod={selectedPeriod}
+                onSuccess={fetchTransactions}
+                activePreset={activePreset}
+            />
         </div>
     );
 };
